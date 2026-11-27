@@ -411,3 +411,33 @@ def test_metadata_send_frame_init_with_kwargs(metadata_frame_data: XMLTestCase) 
     assert attrs == metadata_frame_data.expected.attrs
     xml_data = get_metadata_frame_data(frame)
     assert normalize_xml(xml_data) == normalize_xml(metadata_frame_data.xml_str)
+
+
+SPECIAL_ATTR_VALUES = {
+    "quote": 'say "hi"',
+    "amp": "fish & chips",
+    "lt_gt": "a < b > c",
+    "apos": "it's",
+    "json": '{"a": [1, 2], "b": "x&y"}',
+    "unicode": "caf\u00e9 \u2192 ok",
+    "whitespace": "line1\nline2\tend\r",
+}
+
+
+@pytest.mark.parametrize("key", list(SPECIAL_ATTR_VALUES))
+def test_metadata_send_frame_escapes_attribute_values(key: str) -> None:
+    """Attribute values with XML special characters must survive a send/receive round trip
+
+    The serialized frame must be well-formed XML, and parsing it back must give
+    the original value.
+    """
+    value = SPECIAL_ATTR_VALUES[key]
+    send_frame = MetadataSendFrame("test_tag", {"value": value, "plain": "ok"})
+    xml_data = get_metadata_frame_data(send_frame)
+
+    recv_frame = MetadataRecvFrame()
+    set_metadata_frame_data(recv_frame, xml_data)
+    assert recv_frame.get_tag() == "test_tag"
+    assert recv_frame.attrs == {"value": value, "plain": "ok"}
+    # the sender's own view of its attributes stays unescaped
+    assert send_frame["value"] == value
