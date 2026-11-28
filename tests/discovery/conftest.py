@@ -111,6 +111,8 @@ class DummyAsyncSender:
         server: The address of the discovery server to use
         group: NDI group to use
     """
+    MAX_STARTUP_WAIT = 10
+    """Maximum time to wait for startup"""
     def __init__(self, name: str, server: HostAddress, group: str) -> None:
         self.name = name
         self.server = server
@@ -189,7 +191,10 @@ class DummyAsyncSender:
         self._running = True
         assert self._send_task is None
         self._send_task = asyncio.create_task(self._send_loop())
-        await self.ready_event.wait()
+        try:
+            await self.ready_event.wait()
+        except TimeoutError:
+            raise RuntimeError("Sender did not become ready in time")
 
     async def close(self) -> None:
         """Stop sending and close the sender
