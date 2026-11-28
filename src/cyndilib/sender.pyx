@@ -113,9 +113,7 @@ cdef class Sender:
 
         self.metadata_frame = MetadataSendFrame('')
         self.source = None
-        send_t_initialize(&(self.send_create), self._b_ndi_name, NULL)
-        if len(self._b_ndi_groups):
-            self.send_create.ndi_groups = self._b_ndi_groups
+        send_t_initialize(&(self.send_create), self._b_ndi_name, self._b_ndi_groups)
 
 
     def __dealloc__(self):
