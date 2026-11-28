@@ -221,7 +221,12 @@ async def test_send_listener_events(
                 if event.name == "video-present":
                     got_video_present = event.value == "true"
                 elif expected_value is not None:
-                    assert event.value == expected_value
+                    expected_event = ListenerEvent(
+                        name=event.name,
+                        uuid=event.uuid,
+                        value=expected_value
+                    )
+                    assert event == expected_event
                 if received_event_names >= set(EXPECTED_SENDER_EVENTS_BASE) and got_video_present:
                     break
 
