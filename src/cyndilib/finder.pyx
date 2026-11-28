@@ -139,6 +139,20 @@ cdef class Source:
 cdef class Finder:
     """Discovers |NDI| sources available on the network
 
+    Arguments:
+        show_local_sources (bool): Whether to show sources running on the
+            local machine.  Defaults to ``True``.
+        ndi_groups (str): The |NDI| groups to search in (comma-separated).
+            If not provided, all groups are searched.
+        extra_ips (str): An optional list of IP addresses (comma-separated)
+            to use for querying sources. This can be usefule if you want to
+            find the sources on a remote machine that is not on your local
+            sub-net or not mDNS discoverable.  If not provided, the default
+            registry will be used.
+
+    .. versionchanged:: 0.1.2
+        Added *show_local_sources*, *ndi_groups*, and *extra_ips* arguments.
+
     Attributes:
         is_open (bool): ``True`` if the finder is open
         notify (Condition): A :class:`~.locks.Condition` to notify listeners
@@ -149,8 +163,15 @@ cdef class Finder:
 
     """
 
-    def __init__(self):
-        # self.source_names = []
+    def __init__(
+        self,
+        show_local_sources: bool = True,
+        ndi_groups: str = '',
+        extra_ips: str = ''
+    ):
+        self._show_local_sources = show_local_sources
+        self._ndi_groups = ndi_groups.encode('UTF-8')
+        self._extra_ips = extra_ips.encode('UTF-8')
         self.source_obj_map = {}
         self.lock = RLock()
         self.notify = Condition(self.lock)
@@ -167,6 +188,32 @@ cdef class Finder:
         if p != NULL:
             self.find_p = NULL
             NDIlib_find_destroy(p)
+
+    @property
+    def show_local_sources(self) -> bool:
+        """Whether to show local sources
+
+        .. versionadded:: 0.1.2
+        """
+        return self._show_local_sources
+
+    @property
+    def ndi_groups(self) -> str:
+        """The |NDI| groups to search in
+
+        .. versionadded:: 0.1.2
+        """
+        return self._ndi_groups.decode('UTF-8')
+
+    @property
+    def extra_ips(self) -> str:
+        """IP addresses (comma-separated)to use for querying sources
+
+        If empty, the default registry will be used.
+
+        .. versionadded:: 0.1.2
+        """
+        return self._extra_ips.decode('UTF-8')
 
     def open(self):
         """Starts the :attr:`finder_thread` and begins searching for sources
@@ -411,6 +458,11 @@ cdef class Finder:
 
     cdef int build_finder(self) except -1:
         cdef NDIlib_find_create_t find_settings = [True, NULL, NULL]
+        find_settings.show_local_sources = self._show_local_sources
+        if self._ndi_groups:
+            find_settings.p_groups = self._ndi_groups
+        if self._extra_ips:
+            find_settings.p_extra_ips = self._extra_ips
         self.find_p = NDIlib_find_create_v2(&find_settings)
         if self.find_p == NULL:
             raise_mem_err()
