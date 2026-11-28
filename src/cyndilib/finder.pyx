@@ -13,7 +13,7 @@ cpdef str _peer_name_to_host(str name):
 
 
 cpdef _peer_name_to_stream(str name):
-    return '('.join(name.split('(')[1:]).rstrip(')')
+    return '('.join(name.split('(')[1:]).removesuffix(')')
 
 
 
