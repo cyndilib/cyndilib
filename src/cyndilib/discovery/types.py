@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Generic, Literal, NamedTuple, TypeVar
 
+from ..finder import _peer_name_to_host, _peer_name_to_stream
 from .events import ReceiverEventName, SenderEventName
 
 DiscoveredPeerT = TypeVar("DiscoveredPeerT", "DiscoveredSender", "DiscoveredReceiver")
@@ -32,12 +33,8 @@ ReceiveStreamType = Literal["video", "audio", "metadata"]
 ReceiveCommandType = Literal["connect"]
 
 
-def _peer_name_to_host(name: str) -> str:
-    return name.split('(')[0].rstrip(' ')
 
 
-def _peer_name_to_stream(name: str) -> str:
-    return '('.join(name.split('(')[1:]).rstrip(')')
 
 
 class DiscoveredSender(NamedTuple):

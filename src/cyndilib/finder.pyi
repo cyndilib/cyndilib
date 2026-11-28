@@ -9,6 +9,9 @@ from typing_extensions import deprecated
 from .callback import _CallbackType
 from .locks import Condition, Event, RLock
 
+def _peer_name_to_host(name: str) -> str: ...
+def _peer_name_to_stream(name: str) -> str: ...
+
 class Source:
     # __pyx_vtable__: ClassVar[PyCapsule] = ...
     name: str

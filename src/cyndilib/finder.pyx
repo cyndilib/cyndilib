@@ -8,6 +8,15 @@ from .clock cimport time, sleep
 __all__ = ('Source', 'Finder', 'FinderThreadWorker', 'FinderThread')
 
 
+cpdef str _peer_name_to_host(str name):
+    return name.split('(')[0].rstrip(' ')
+
+
+cpdef _peer_name_to_stream(str name):
+    return '('.join(name.split('(')[1:]).rstrip(')')
+
+
+
 cdef class Source:
     """Represents an |NDI| source
 
@@ -51,8 +60,7 @@ cdef class Source:
         """
         if not self.valid or self.name is None:
             raise RuntimeError('Invalid source')
-        s = self.name.split('(')[0]
-        return s.rstrip(' ')
+        return _peer_name_to_host(self.name)
 
     @property
     def stream_name(self):
@@ -60,12 +68,7 @@ cdef class Source:
         """
         if not self.valid or self.name is None:
             raise RuntimeError('Invalid source')
-        l = self.name.split('(')[1:]
-        if len(l) > 1:
-            s = '('.join(l)
-        else:
-            s = l[0]
-        return s.rstrip(')')
+        return _peer_name_to_stream(self.name)
 
     @property
     def program_tally(self):
