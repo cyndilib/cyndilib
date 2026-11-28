@@ -56,9 +56,9 @@ async def discovery_server(
     """
     host, port = discovery_server_address
     cmd = get_run_server_path()
-    cmd_str = f"{cmd} -bind {host} -port {port}"
+    cmd_str = f"-bind {host} -port {port}"
     proc = await asyncio.create_subprocess_exec(
-        *shlex.split(cmd_str),
+        str(cmd), *shlex.split(cmd_str),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
