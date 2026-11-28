@@ -90,23 +90,23 @@ async def discovery_server(
 
 
 @pytest.fixture
-def ndi_group(request: pytest.FixtureRequest) -> str:
+def ndi_group(request: pytest.FixtureRequest, worker_id: str) -> str:
     """A unique NDI group per test"""
     name = request.node.nodeid.split('::')[-1]
-    return f"group_{name}"
+    return f"group_{worker_id}_{name}"
 
 @pytest.fixture
-def sender_name(request: pytest.FixtureRequest) -> str:
+def sender_name(request: pytest.FixtureRequest, worker_id: str) -> str:
     """A unique sender name per test"""
     name = request.node.nodeid.split('::')[-1]
-    return f"sender_{name}"
+    return f"sender_{worker_id}_{name}"
 
 
 @pytest.fixture
-def receiver_name(request: pytest.FixtureRequest) -> str:
+def receiver_name(request: pytest.FixtureRequest, worker_id: str) -> str:
     """A unique receiver name per test"""
     name = request.node.nodeid.split('::')[-1]
-    return f"receiver_{name}"
+    return f"receiver_{worker_id}_{name}"
 
 
 
