@@ -72,9 +72,11 @@ async def discovery_server(
             if b"Running server on port: " in line:
                 ready = True
 
-    yield discovery_server_address
-    proc.terminate()
-    await proc.wait()
+    try:
+        yield discovery_server_address
+    finally:
+        proc.terminate()
+        await proc.wait()
 
 
 
