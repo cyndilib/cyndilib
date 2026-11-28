@@ -209,6 +209,7 @@ async def test_send_listener_events(
         assert peer.stream_name == dummy_async_sender.name
         received_event_names: set[SenderEventName] = set()
         received_events: set[ListenerEvent[SenderEventName]] = set()
+        got_video_present = False
         async with asyncio.timeout(MAX_EVENT_WAIT):
             async for event in listener.listener_events():
                 received_event_names.add(event.name)
@@ -220,9 +221,13 @@ async def test_send_listener_events(
                     dummy_sender=dummy_async_sender,
                     num_receivers=0,
                 )
-                if expected_value is not None:
+                # On certain platforms, video-present may appear first with a
+                # value of "false".  Wait for it to be true.
+                if event.name == "video-present":
+                    got_video_present = event.value == "true"
+                elif expected_value is not None:
                     assert event.value == expected_value
-                if received_event_names >= set(EXPECTED_SENDER_EVENTS_BASE):
+                if received_event_names >= set(EXPECTED_SENDER_EVENTS_BASE) and got_video_present:
                     break
 
         assert received_event_names >= set(EXPECTED_SENDER_EVENTS_BASE)
