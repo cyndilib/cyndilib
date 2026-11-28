@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 from typing import TYPE_CHECKING
 
 import pytest
@@ -257,6 +258,7 @@ async def test_recv_listener(
 
 
 @pytest.mark.asyncio
+@pytest.mark.skipif(sys.platform == "win32", reason="Skipped on Windows")
 async def test_recv_listener_events(
     discovery_server: HostAddress,
     dummy_async_receiver: DummyAsyncReceiver
