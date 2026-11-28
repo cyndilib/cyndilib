@@ -13,6 +13,10 @@ from cyndilib.discovery import AsyncRecvListener, AsyncSendListener
 from cyndilib.discovery.events.types import ReceiverEventName, SenderEventName
 from cyndilib.discovery.types import DiscoveredReceiver, DiscoveredSender, ListenerEvent
 
+pytestmark = pytest.mark.xdist_group(name="discovery-server")
+"""Mark discovery server tests so they run on the same xdist worker
+"""
+
 EXPECTED_SENDER_EVENTS_BASE: tuple[SenderEventName, ...] = (
     "source-name",
     "source-url",

@@ -113,7 +113,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-n auto --no-success-flaky-report --doctest-modules --doctest-glob='*.rst'"
+addopts = "-n auto --dist loadgroup --no-success-flaky-report --doctest-modules --doctest-glob='*.rst'"
 asyncio_mode = "strict"
 
 
