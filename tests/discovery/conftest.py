@@ -200,10 +200,8 @@ class DummyAsyncSender:
         self._running = True
         assert self._send_task is None
         self._send_task = asyncio.create_task(self._send_loop())
-        try:
+        async with asyncio.timeout(self.MAX_STARTUP_WAIT):
             await self.ready_event.wait()
-        except TimeoutError:
-            raise RuntimeError("Sender did not become ready in time")
 
     async def close(self) -> None:
         """Stop sending and close the sender
