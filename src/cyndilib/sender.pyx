@@ -72,6 +72,10 @@ cdef class Sender:
         self.advertiser_settings.url_address = b''
         self.advertiser_instance = NULL
         self.ptr = NULL
+        self.send_create.p_ndi_name = b''
+        self.send_create.p_groups = NULL
+        self.send_create.clock_video = True
+        self.send_create.clock_audio = True
         self.source_ptr = NULL
         self.has_video_frame = False
         self.has_audio_frame = False
@@ -113,7 +117,9 @@ cdef class Sender:
 
         self.metadata_frame = MetadataSendFrame('')
         self.source = None
-        send_t_initialize(&(self.send_create), self._b_ndi_name, self._b_ndi_groups)
+        self.send_create.p_ndi_name = self._b_ndi_name
+        if self._b_ndi_groups:
+            self.send_create.p_groups = self._b_ndi_groups
 
 
     def __dealloc__(self):
