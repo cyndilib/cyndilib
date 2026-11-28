@@ -62,6 +62,9 @@ cdef class Source:
 
 cdef class Finder:
     cdef NDIlib_find_instance_t find_p
+    cdef bint _show_local_sources
+    cdef bytes _ndi_groups
+    cdef bytes _extra_ips
     # cdef readonly list source_names
     cdef cpp_str_list source_names
     cdef source_ptr_map_t source_ptr_map
