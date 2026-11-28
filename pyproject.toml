@@ -115,6 +115,7 @@ dev = [
 testpaths = ["tests"]
 addopts = "-n auto --dist loadgroup --no-success-flaky-report --doctest-modules --doctest-glob='*.rst'"
 asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "fixture-scope"
 
 
 [tool.ruff]
