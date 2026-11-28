@@ -16,14 +16,14 @@ async def test_server_stdout_eof_reports_error_and_cleans_up(
 
     async def start_process(*args, **kwargs):
         nonlocal process
-        code = (
-            "import os, sys, time; "
-            "sys.stderr.write('x' * 100000 + ' startup failure'); "
-            "sys.stderr.flush(); "
-            "os.close(1); "
-            f"time.sleep({30 if keep_running else 0})"
-        )
+        kwargs["stderr"].write(b"x" * 100000 + b" startup failure")
+        kwargs["stderr"].flush()
+        kwargs["stdout"] = asyncio.subprocess.DEVNULL
+        code = f"import time; time.sleep({30 if keep_running else 0})"
         process = await create_process(sys.executable, "-c", code, **kwargs)
+        stdout = asyncio.StreamReader()
+        stdout.feed_eof()
+        process.stdout = stdout
         return process
 
     monkeypatch.setattr(conftest.asyncio, "create_subprocess_exec", start_process)
