@@ -32,6 +32,14 @@ ReceiveStreamType = Literal["video", "audio", "metadata"]
 ReceiveCommandType = Literal["connect"]
 
 
+def _peer_name_to_host(name: str) -> str:
+    return name.split('(')[0].rstrip(' ')
+
+
+def _peer_name_to_stream(name: str) -> str:
+    return '('.join(name.split('(')[1:]).rstrip(')')
+
+
 class DiscoveredSender(NamedTuple):
     """A representation of a sender discovered by the :class:`.SendListener`
     """
@@ -49,6 +57,18 @@ class DiscoveredSender(NamedTuple):
     """The groups this sender belongs to"""
     events_subscribed: bool
     """Whether events are subscribed for this sender"""
+
+    @property
+    def host_name(self):
+        """The host name portion parsed from the peer's :attr:`name`
+        """
+        return _peer_name_to_host(self.name)
+
+    @property
+    def stream_name(self):
+        """The stream name portion parsed from the peer's :attr:`name`
+        """
+        return _peer_name_to_stream(self.name)
 
 
 class DiscoveredReceiver(NamedTuple):
@@ -70,6 +90,18 @@ class DiscoveredReceiver(NamedTuple):
     """An array of commands that the receiver can process"""
     events_subscribed: bool
     """Whether events are subscribed for this receiver"""
+
+    @property
+    def host_name(self):
+        """The host name portion parsed from the peer's :attr:`name`
+        """
+        return _peer_name_to_host(self.name)
+
+    @property
+    def stream_name(self):
+        """The stream name portion parsed from the peer's :attr:`name`
+        """
+        return _peer_name_to_stream(self.name)
 
 
 ListenerEventName = Literal["added", "removed", "updated"]
