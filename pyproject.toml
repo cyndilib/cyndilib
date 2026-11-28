@@ -87,6 +87,7 @@ test = [
     "cython>=3.3.0",
     "pytest-codspeed>=4.0.0",
     "ruff>=0.17.2",
+    "pytest-asyncio>=1.5.0",
 ]
 doc = [
     "Sphinx>=5.0,<6.0; python_version<'3.13'",
@@ -113,6 +114,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-n auto --no-success-flaky-report --doctest-modules --doctest-glob='*.rst'"
+asyncio_mode = "strict"
 
 
 [tool.ruff]
