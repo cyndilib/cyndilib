@@ -202,11 +202,13 @@ async def test_send_listener_events(
         event_name, peer = peer_event
         assert event_name == "added"
         assert peer.stream_name == dummy_async_sender.name
+        peer_uuid = peer.uuid
         received_event_names: set[SenderEventName] = set()
         received_events: set[ListenerEvent[SenderEventName]] = set()
         got_video_present = False
         async with asyncio.timeout(MAX_EVENT_WAIT):
             async for event in listener.listener_events():
+                assert event.uuid == peer_uuid
                 received_event_names.add(event.name)
                 received_events.add(event)
                 peer = listener[event.uuid]
@@ -280,10 +282,12 @@ async def test_recv_listener_events(
         event_name, peer = peer_event
         assert event_name == "added"
         assert peer.stream_name == dummy_async_receiver.name
+        peer_uuid = peer.uuid
         received_event_names: set[ReceiverEventName] = set()
         received_events: set[ListenerEvent[ReceiverEventName]] = set()
         async with asyncio.timeout(MAX_EVENT_WAIT):
             async for event in listener.listener_events():
+                assert event.uuid == peer_uuid
                 received_event_names.add(event.name)
                 received_events.add(event)
                 peer = listener[event.uuid]
