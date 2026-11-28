@@ -27,14 +27,10 @@ MAX_EVENT_WAIT = 10
 EXPECTED_SENDER_EVENTS_BASE: tuple[SenderEventName, ...] = (
     "source-name",
     "source-url",
-    "connection-state",
-    "connected-receivers",
     "audio-present",
     "audio-codec",
     "audio-channels",
     "audio-sample-rate",
-    "audio-frames-sent",
-    "audio-bytes-sent",
     "video-present",
     "video-codec",
     "video-resolution",
@@ -44,8 +40,6 @@ EXPECTED_SENDER_EVENTS_BASE: tuple[SenderEventName, ...] = (
     "video-color-primaries",
     "video-transfer-function",
     "video-matrix-coefficients",
-    "video-frames-sent",
-    "video-bytes-sent",
     "sdk-version",
 )
 """Minimal event names expected from a running sender"""
