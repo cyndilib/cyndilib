@@ -170,24 +170,19 @@ class DummyAsyncSender:
         self.sender.set_audio_frame(af)
 
     async def _send_loop(self):
-        try:
-            with self.sender:
-                while True:
-                    if not self._running:
-                        break
-                    await asyncio.to_thread(
-                        self.sender.write_video_and_audio,
-                        self.video_data,
-                        self.audio_data
-                    )
-                    self.video_frames_sent += 1
-                    self.audio_frames_sent += 1
-                    if self.video_frames_sent == 2:
-                        self.ready_event.set()
-        except:
-            import traceback
-            traceback.print_exc()
-            raise
+        with self.sender:
+            while True:
+                if not self._running:
+                    break
+                await asyncio.to_thread(
+                    self.sender.write_video_and_audio,
+                    self.video_data,
+                    self.audio_data
+                )
+                self.video_frames_sent += 1
+                self.audio_frames_sent += 1
+                if self.video_frames_sent == 2:
+                    self.ready_event.set()
 
     async def open(self) -> None:
         """Open the sender and begin sending frames
@@ -197,11 +192,19 @@ class DummyAsyncSender:
         """
         if self._running:
             return
-        self._running = True
         assert self._send_task is None
+        self._running = True
         self._send_task = asyncio.create_task(self._send_loop())
-        async with asyncio.timeout(self.MAX_STARTUP_WAIT):
-            await self.ready_event.wait()
+        try:
+            async with asyncio.timeout(self.MAX_STARTUP_WAIT):
+                await self.ready_event.wait()
+        except TimeoutError:
+            self._running = False
+            t = self._send_task
+            self._send_task = None
+            async with asyncio.timeout(1):
+                await t
+            raise
 
     async def close(self) -> None:
         """Stop sending and close the sender
