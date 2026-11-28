@@ -2,6 +2,7 @@ import asyncio
 import gc
 import shlex
 import subprocess
+import tempfile
 from collections.abc import AsyncGenerator
 from fractions import Fraction
 from typing import NamedTuple
@@ -57,26 +58,34 @@ async def discovery_server(
     host, port = discovery_server_address
     cmd = get_run_server_path()
     cmd_str = f"-bind {host} -port {port}"
-    proc = await asyncio.create_subprocess_exec(
-        str(cmd), *shlex.split(cmd_str),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    assert proc.stdout is not None
-    ready = False
-    async with asyncio.timeout(10):
-        while not ready:
-            line = await proc.stdout.readline()
-            print(line)
-            # if b"Listening... " in line:
-            if b"Running server on port: " in line:
-                ready = True
-
-    try:
-        yield discovery_server_address
-    finally:
-        proc.terminate()
-        await proc.wait()
+    with tempfile.TemporaryFile() as stderr:
+        proc = await asyncio.create_subprocess_exec(
+            str(cmd), *shlex.split(cmd_str),
+            stdout=subprocess.PIPE,
+            stderr=stderr,
+        )
+        try:
+            assert proc.stdout is not None
+            async with asyncio.timeout(10):
+                while True:
+                    line = await proc.stdout.readline()
+                    if not line:
+                        stderr.seek(0)
+                        error = stderr.read().decode(errors="replace").strip()
+                        raise RuntimeError(
+                            f"Discovery server closed stdout before startup: {error}"
+                        )
+                    print(line)
+                    if b"Running server on port: " in line:
+                        break
+            yield discovery_server_address
+        finally:
+            if proc.returncode is None:
+                try:
+                    proc.terminate()
+                except ProcessLookupError:
+                    pass
+            await proc.wait()
 
 
 
