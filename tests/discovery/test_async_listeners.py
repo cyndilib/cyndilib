@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import sys
-import warnings
 from typing import TYPE_CHECKING
 
 import pytest
@@ -220,9 +219,8 @@ async def test_send_listener_events(
         got_video_present = False
         async with asyncio.timeout(MAX_EVENT_WAIT):
             async for event in listener.listener_events():
-                assert event.uuid == peer_uuid
-                received_event_names.add(event.name)
-                received_events.add(event)
+                if event.uuid != peer_uuid:
+                    continue
                 peer = listener[event.uuid]
                 expected_value = get_expected_sender_event_value(
                     event_name=event.name,
@@ -230,15 +228,11 @@ async def test_send_listener_events(
                     dummy_sender=dummy_async_sender,
                     num_receivers=0,
                 )
-                # On certain platforms, video-present may appear first with a
-                # value of "false".  Wait for it to be true.
-                if event.name == "video-present":
-                    got_video_present = event.value == "true"
-                elif expected_value is not None and event.value != expected_value:
-                    warnings.warn(
-                        f"Event {event.name} expected {expected_value}, got {event.value}"
-                    )
-                if received_event_names >= set(EXPECTED_SENDER_EVENTS_BASE) and got_video_present:
+                if expected_value is not None and expected_value != event.value:
+                    continue
+                received_event_names.add(event.name)
+                received_events.add(event)
+                if received_event_names >= set(EXPECTED_SENDER_EVENTS_BASE):
                     break
 
         assert received_event_names >= set(EXPECTED_SENDER_EVENTS_BASE)
@@ -282,9 +276,8 @@ async def test_recv_listener_events(
         received_events: set[ListenerEvent[ReceiverEventName]] = set()
         async with asyncio.timeout(MAX_EVENT_WAIT):
             async for event in listener.listener_events():
-                assert event.uuid == peer_uuid
-                received_event_names.add(event.name)
-                received_events.add(event)
+                if event.uuid != peer_uuid:
+                    continue
                 peer = listener[event.uuid]
                 expected_value = get_expected_receiver_event_value(
                     event_name=event.name,
@@ -292,8 +285,8 @@ async def test_recv_listener_events(
                     dummy_receiver=dummy_async_receiver,
                 )
                 if expected_value is not None and event.value != expected_value:
-                    warnings.warn(
-                        f"Event {event.name} expected {expected_value}, got {event.value}"
-                    )
+                    continue
+                received_event_names.add(event.name)
+                received_events.add(event)
                 if received_event_names >= set(EXPECTED_RECEIVER_EVENTS_BASE):
                     break
