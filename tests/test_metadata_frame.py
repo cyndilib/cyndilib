@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from typing import NamedTuple
 
@@ -434,6 +435,11 @@ def test_metadata_send_frame_escapes_attribute_values(key: str) -> None:
     value = SPECIAL_ATTR_VALUES[key]
     send_frame = MetadataSendFrame("test_tag", {"value": value, "plain": "ok"})
     xml_data = get_metadata_frame_data(send_frame)
+
+    # well-formed for a strict parser too (pugixml accepts a raw ``&`` or ``<``)
+    element = ET.fromstring(xml_data)
+    assert element.tag == "test_tag"
+    assert element.attrib == {"value": value, "plain": "ok"}
 
     recv_frame = MetadataRecvFrame()
     set_metadata_frame_data(recv_frame, xml_data)
