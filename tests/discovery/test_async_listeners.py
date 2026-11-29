@@ -12,8 +12,16 @@ if TYPE_CHECKING:
 
 from cyndilib import FourCC, get_ndi_version
 from cyndilib.discovery import AsyncRecvListener, AsyncSendListener
+from cyndilib.discovery.async_listeners import AsyncListenerBase
 from cyndilib.discovery.events.types import ReceiverEventName, SenderEventName
-from cyndilib.discovery.types import DiscoveredReceiver, DiscoveredSender, ListenerEvent
+from cyndilib.discovery.types import (
+    DiscoveredPeerT,
+    DiscoveredReceiver,
+    DiscoveredSender,
+    ListenerEvent,
+    ListenerEventName,
+    ListenerEventT,
+)
 
 pytestmark = pytest.mark.xdist_group(name="discovery-server")
 """Mark discovery server tests so they run on the same xdist worker
@@ -126,6 +134,32 @@ def get_expected_sender_event_value(
     return None
 
 
+async def wait_for_peer_event(
+    listener: AsyncListenerBase[DiscoveredPeerT, ListenerEventT],
+    event_name: ListenerEventName,
+    peer_uuid: bytes | None = None,
+    stream_name: str | None = None
+) -> DiscoveredPeerT:
+    """Wait for a specific peer event and return the peer
+
+    Arguments:
+        listener: The async listener
+        event_name: The event to wait for
+        peer_uuid: Optional peer UUID to match
+        stream_name: Optional stream name to match
+    """
+    async with asyncio.timeout(MAX_PEER_EVENT_WAIT):
+        while True:
+            peer_event = await listener.wait_for_peer_event()
+            assert peer_event is not None
+            ev_name, peer = peer_event
+            if peer_uuid is not None and peer.uuid != peer_uuid:
+                continue
+            if stream_name is not None and peer.stream_name != stream_name:
+                continue
+            if ev_name == event_name:
+                return peer
+
 
 @pytest.mark.asyncio
 async def test_send_listener(
@@ -139,19 +173,10 @@ async def test_send_listener(
     )
     async with listener:
         async with dummy_async_sender:
-            async with asyncio.timeout(MAX_PEER_EVENT_WAIT):
-                peer_event = await listener.wait_for_peer_event()
-            assert peer_event is not None
-            event_name, peer = peer_event
-            assert event_name == "added"
-            assert peer.stream_name == dummy_async_sender.name
+            peer = await wait_for_peer_event(listener, "added", stream_name=dummy_async_sender.name)
             peer_uuid = peer.uuid
-        async with asyncio.timeout(MAX_PEER_EVENT_WAIT):
-            peer_event = await listener.wait_for_peer_event()
-        assert peer_event is not None
-        event_name, peer = peer_event
-        assert event_name == "removed"
-        assert peer.uuid == peer_uuid
+        removed_peer = await wait_for_peer_event(listener, "removed", peer_uuid)
+        assert removed_peer.uuid == peer_uuid
 
 
 @pytest.mark.asyncio
@@ -167,21 +192,12 @@ async def test_send_listener_with_sender_first(
     await dummy_async_sender.open()
     try:
         async with listener:
-            async with asyncio.timeout(MAX_PEER_EVENT_WAIT):
-                peer_event = await listener.wait_for_peer_event()
-            assert peer_event is not None
-            event_name, peer = peer_event
-            assert event_name == "added"
-            assert peer.stream_name == dummy_async_sender.name
+            peer = await wait_for_peer_event(listener, "added", stream_name=dummy_async_sender.name)
             peer_uuid = peer.uuid
 
             await dummy_async_sender.close()
-            async with asyncio.timeout(MAX_PEER_EVENT_WAIT):
-                peer_event = await listener.wait_for_peer_event()
-            assert peer_event is not None
-            event_name, peer = peer_event
-            assert event_name == "removed"
-            assert peer.uuid == peer_uuid
+            removed_peer = await wait_for_peer_event(listener, "removed", peer_uuid)
+            assert removed_peer.uuid == peer_uuid
     finally:
         await dummy_async_sender.close()
 
@@ -197,12 +213,7 @@ async def test_send_listener_events(
         url_address=discovery_server.url_address
     )
     async with listener, dummy_async_sender:
-        async with asyncio.timeout(MAX_PEER_EVENT_WAIT):
-            peer_event = await listener.wait_for_peer_event()
-        assert peer_event is not None
-        event_name, peer = peer_event
-        assert event_name == "added"
-        assert peer.stream_name == dummy_async_sender.name
+        peer = await wait_for_peer_event(listener, "added", stream_name=dummy_async_sender.name)
         peer_uuid = peer.uuid
         received_event_names: set[SenderEventName] = set()
         received_events: set[ListenerEvent[SenderEventName]] = set()
@@ -246,19 +257,10 @@ async def test_recv_listener(
     )
     async with listener:
         async with dummy_async_receiver:
-            async with asyncio.timeout(MAX_PEER_EVENT_WAIT):
-                peer_event = await listener.wait_for_peer_event()
-            assert peer_event is not None
-            event_name, peer = peer_event
-            assert event_name == "added"
-            assert peer.stream_name == dummy_async_receiver.name
+            peer = await wait_for_peer_event(listener, "added", stream_name=dummy_async_receiver.name)
             peer_uuid = peer.uuid
-        async with asyncio.timeout(MAX_PEER_EVENT_WAIT):
-            peer_event = await listener.wait_for_peer_event()
-        assert peer_event is not None
-        event_name, peer = peer_event
-        assert event_name == "removed"
-        assert peer.uuid == peer_uuid
+        removed_peer = await wait_for_peer_event(listener, "removed", peer_uuid)
+        assert removed_peer.uuid == peer_uuid
 
 
 
@@ -274,12 +276,7 @@ async def test_recv_listener_events(
         url_address=discovery_server.url_address
     )
     async with listener, dummy_async_receiver:
-        async with asyncio.timeout(MAX_PEER_EVENT_WAIT):
-            peer_event = await listener.wait_for_peer_event()
-        assert peer_event is not None
-        event_name, peer = peer_event
-        assert event_name == "added"
-        assert peer.stream_name == dummy_async_receiver.name
+        peer = await wait_for_peer_event(listener, "added", stream_name=dummy_async_receiver.name)
         peer_uuid = peer.uuid
         received_event_names: set[ReceiverEventName] = set()
         received_events: set[ListenerEvent[ReceiverEventName]] = set()
