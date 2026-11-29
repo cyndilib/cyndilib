@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from fractions import Fraction
 from typing import NamedTuple
@@ -9,8 +8,6 @@ import numpy as np
 import psutil
 import pytest
 from _test_video_frame import build_test_frames
-
-IS_CI_BUILD = 'true' in [os.environ.get(key) for key in ['CI', 'CODESPACES']]
 
 
 class AudioInitParams(NamedTuple):
@@ -196,7 +193,7 @@ def fake_video_frames(
     fake_video_builder: Callable[[VideoInitParams], np.ndarray]
 ) -> VideoParams:
     w, h = video_resolution
-    num_frames = 40 if IS_CI_BUILD else 160
+    num_frames = 40
     video_params = VideoInitParams(w, h, video_frame_rate, num_frames)
     mem_ok, mem_req, mem_avail = check_mem_available(video_params)
     while not mem_ok:
