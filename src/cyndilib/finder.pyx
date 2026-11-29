@@ -143,7 +143,7 @@ cdef class Finder:
         show_local_sources (bool): Whether to show sources running on the
             local machine.  Defaults to ``True``.
         ndi_groups (str): The |NDI| groups to search in (comma-separated).
-            If not provided, all groups are searched.
+            If not provided, the system default groups are searched.
         extra_ips (str): An optional list of IP addresses (comma-separated)
             to use for querying sources. This can be usefule if you want to
             find the sources on a remote machine that is not on your local
