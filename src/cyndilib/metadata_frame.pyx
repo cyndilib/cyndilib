@@ -12,6 +12,25 @@ from pugixml_cython.pugixml cimport _attribute_map_to_dict
 
 __all__ = ('MetadataFrame', 'MetadataRecvFrame', 'MetadataSendFrame')
 
+# Characters that cannot appear as-is in a double-quoted XML attribute value.
+# Whitespace is escaped too: XML parsers normalize literal tabs and newlines in
+# attribute values to spaces, but keep character references.
+_ATTR_ESCAPES = str.maketrans({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    '\t': '&#9;',
+    '\n': '&#10;',
+    '\r': '&#13;',
+})
+
+
+cdef str _escape_attr(str value):
+    """Escape *value* for use in a double-quoted XML attribute
+    """
+    return value.translate(_ATTR_ESCAPES)
+
 
 
 
@@ -222,7 +241,7 @@ cdef class MetadataSendFrame(MetadataFrame):
 
         if has_tag:
             if has_attrs:
-                result_str = ' '.join([f'{key}="{val}"' for key, val in self.attrs.items()])
+                result_str = ' '.join([f'{key}="{_escape_attr(val)}"' for key, val in self.attrs.items()])
             result_str = f'<{self.tag} {result_str}/>'
             self.xml_bytes = result_str.encode('UTF-8')
             self.ptr.p_data = <char*>self.xml_bytes.c_str()
