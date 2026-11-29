@@ -63,7 +63,9 @@ jobs:
       - name: Compile tests
         run: uv run python build_tests.py
       - name: Run tests
-        run: uv run pytest --skip-flaky
+        run: uv run pytest --skip-flaky -m "not asyncio"
+      - name: Run asyncio tests
+        run: uv run pytest -n=0 -m "asyncio"
 
   lint:
     name: Lint
