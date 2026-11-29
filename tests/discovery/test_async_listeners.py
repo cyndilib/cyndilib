@@ -216,25 +216,31 @@ async def test_send_listener_events(
         peer_uuid = peer.uuid
         received_event_names: set[SenderEventName] = set()
         received_events: set[ListenerEvent[SenderEventName]] = set()
-        got_video_present = False
-        async with asyncio.timeout(MAX_EVENT_WAIT):
-            async for event in listener.listener_events():
-                if event.uuid != peer_uuid:
-                    continue
-                peer = listener[event.uuid]
-                expected_value = get_expected_sender_event_value(
-                    event_name=event.name,
-                    peer=peer,
-                    dummy_sender=dummy_async_sender,
-                    num_receivers=0,
-                )
-                if expected_value is not None and expected_value != event.value:
-                    continue
-                received_event_names.add(event.name)
-                received_events.add(event)
-                if received_event_names >= set(EXPECTED_SENDER_EVENTS_BASE):
-                    break
-
+        incorrect_events: dict[SenderEventName, list[ListenerEvent[SenderEventName]]] = {}
+        try:
+            async with asyncio.timeout(MAX_EVENT_WAIT):
+                async for event in listener.listener_events():
+                    if event.uuid != peer_uuid:
+                        incorrect_events.setdefault(event.name, []).append(event)
+                        continue
+                    peer = listener[event.uuid]
+                    expected_value = get_expected_sender_event_value(
+                        event_name=event.name,
+                        peer=peer,
+                        dummy_sender=dummy_async_sender,
+                        num_receivers=0,
+                    )
+                    if expected_value is not None and expected_value != event.value:
+                        incorrect_events.setdefault(event.name, []).append(event)
+                        continue
+                    received_event_names.add(event.name)
+                    received_events.add(event)
+                    if received_event_names >= set(EXPECTED_SENDER_EVENTS_BASE):
+                        break
+        except TimeoutError:
+            # This is allowed to pass through since `received_event_names` is
+            # checked below.
+            print(f"Timeout waiting for events: {incorrect_events=}")
         assert received_event_names >= set(EXPECTED_SENDER_EVENTS_BASE)
 
 
@@ -274,19 +280,28 @@ async def test_recv_listener_events(
         peer_uuid = peer.uuid
         received_event_names: set[ReceiverEventName] = set()
         received_events: set[ListenerEvent[ReceiverEventName]] = set()
-        async with asyncio.timeout(MAX_EVENT_WAIT):
-            async for event in listener.listener_events():
-                if event.uuid != peer_uuid:
-                    continue
-                peer = listener[event.uuid]
-                expected_value = get_expected_receiver_event_value(
-                    event_name=event.name,
-                    peer=peer,
-                    dummy_receiver=dummy_async_receiver,
-                )
-                if expected_value is not None and event.value != expected_value:
-                    continue
-                received_event_names.add(event.name)
-                received_events.add(event)
-                if received_event_names >= set(EXPECTED_RECEIVER_EVENTS_BASE):
-                    break
+        incorrect_events: dict[ReceiverEventName, list[ListenerEvent[ReceiverEventName]]] = {}
+        try:
+            async with asyncio.timeout(MAX_EVENT_WAIT):
+                async for event in listener.listener_events():
+                    if event.uuid != peer_uuid:
+                        incorrect_events.setdefault(event.name, []).append(event)
+                        continue
+                    peer = listener[event.uuid]
+                    expected_value = get_expected_receiver_event_value(
+                        event_name=event.name,
+                        peer=peer,
+                        dummy_receiver=dummy_async_receiver,
+                    )
+                    if expected_value is not None and event.value != expected_value:
+                        incorrect_events.setdefault(event.name, []).append(event)
+                        continue
+                    received_event_names.add(event.name)
+                    received_events.add(event)
+                    if received_event_names >= set(EXPECTED_RECEIVER_EVENTS_BASE):
+                        break
+        except TimeoutError:
+            # This is allowed to pass through since `received_event_names` is
+            # checked below.
+            print(f"Timeout waiting for events: {incorrect_events=}")
+        assert received_event_names >= set(EXPECTED_RECEIVER_EVENTS_BASE)
