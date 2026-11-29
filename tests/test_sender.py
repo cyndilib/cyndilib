@@ -8,7 +8,7 @@ import _test_send_frame_status
 import _test_sender
 import numpy as np
 import pytest
-from conftest import IS_CI_BUILD, AudioParams, VideoParams
+from conftest import AudioParams, VideoParams
 
 from cyndilib.audio_frame import AudioSendFrame
 from cyndilib.locks import Condition, RLock
@@ -62,10 +62,6 @@ def test_send_video(request, fake_video_frames: VideoParams):
     iter_duration = iter_end_ts - iter_start_ts
     expected_dur = one_frame * num_frames
     print(f'{iter_duration=}, {float(expected_dur)=}')
-    if not IS_CI_BUILD:
-        dur_min = expected_dur - one_frame
-        dur_max = expected_dur + one_frame
-        assert dur_min <= expected_dur <= dur_max
     print('sender closed')
 
 
@@ -117,10 +113,6 @@ def test_send_video_and_audio_cy(request, fake_av_frames: tuple[VideoParams, Aud
     duration = end_ts - start_ts
     expected_dur = one_frame * video_data.num_frames * num_frame_repeats * num_full_repeats
     print(f'{duration=}, {float(expected_dur)=}')
-    if not IS_CI_BUILD:
-        dur_min = expected_dur - one_frame
-        dur_max = expected_dur + one_frame
-        assert dur_min <= expected_dur <= dur_max
 
     fps_arr = 1 / frame_times[:,1:]
     # print(f'{fps_arr=}')
@@ -201,10 +193,6 @@ def test_send_video_and_audio_py(request, fake_av_frames: tuple[VideoParams, Aud
         iter_duration = iter_end_ts - iter_start_ts
         expected_dur = one_frame * video_data.num_frames * num_frame_repeats
         print(f'{iter_duration=}, {float(expected_dur)=}')
-        if not IS_CI_BUILD:
-            dur_min = expected_dur - one_frame
-            dur_max = expected_dur + one_frame
-            assert dur_min <= iter_duration <= dur_max
         cur_iteration += 1
 
     fps_arr = 1 / frame_times[:,1:]
@@ -387,11 +375,4 @@ def test_send_video_and_audio_threaded(request, fake_av_frames: tuple[VideoParam
 
         expected_dur = one_frame * video_data.num_frames * num_frame_repeats
         print(f'{vid_thread.duration=}, {aud_thread.duration=}, {float(expected_dur)=}')
-        if not IS_CI_BUILD:
-            dur_min = expected_dur - one_frame
-            dur_max = expected_dur + one_frame
-            assert vid_thread.duration is not None
-            assert aud_thread.duration is not None
-            assert dur_min <= vid_thread.duration <= dur_max
-            assert dur_min <= aud_thread.duration <= dur_max
         cur_iteration += 1

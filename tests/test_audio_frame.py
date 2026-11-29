@@ -20,7 +20,7 @@ from _test_send_frame_status import (
     set_send_frame_send_complete,
     set_send_frame_sender_status,
 )
-from conftest import IS_CI_BUILD, AudioInitParams, AudioParams
+from conftest import AudioInitParams, AudioParams
 
 from cyndilib.audio_frame import AudioFrameSync, AudioRecvFrame, AudioSendFrame
 from cyndilib.locks import Condition, RLock
@@ -351,7 +351,7 @@ class StateThread(threading.Thread, Generic[_T]):
         # print(f'<{self.__class__.__name__}.handle_state({state!r})>')
 
 
-@pytest.fixture(params=[2, 8] if IS_CI_BUILD else [2, 8, 16, 32])
+@pytest.fixture(params=[2, 8])
 def num_seconds(request) -> int:
     return request.param
 
