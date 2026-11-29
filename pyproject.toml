@@ -10,7 +10,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cyndilib"
-version = "0.1.3"
+version = "0.1.4"
 authors = [
     { name = "Matthew Reid", email = "matt@nomadic-recording.com" }
 ]
