@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import gc
+import queue
 import socket
 import subprocess
 import tempfile
 import threading
 import time
 from fractions import Fraction
-from typing import NamedTuple, Self
+from typing import BinaryIO, NamedTuple, Self
 
 import numpy as np
 import pytest
@@ -22,6 +23,8 @@ from cyndilib import (
     VideoSendFrame,
 )
 from cyndilib.discovery.run_server import get_run_server_path
+
+SERVER_STARTUP_TIMEOUT = 10
 
 
 class HostAddress(NamedTuple):
@@ -45,46 +48,80 @@ def discovery_server_address() -> HostAddress:
 def discovery_server(discovery_server_address: HostAddress):
     """Run a discovery server directly in a subprocess."""
     with tempfile.TemporaryFile() as stderr:
-        proc = subprocess.Popen(
-            [
-                str(get_run_server_path()),
-                "-bind",
-                discovery_server_address.host,
-                "-port",
-                str(discovery_server_address.port),
-            ],
-            stdout=subprocess.PIPE,
-            stderr=stderr,
-        )
-        assert proc.stdout is not None
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            line = proc.stdout.readline()
-            if not line:
-                if proc.poll() is not None:
+        proc: subprocess.Popen | None = None
+        reader: threading.Thread | None = None
+        try:
+            proc = subprocess.Popen(
+                [
+                    str(get_run_server_path()),
+                    "-bind",
+                    discovery_server_address.host,
+                    "-port",
+                    str(discovery_server_address.port),
+                ],
+                stdout=subprocess.PIPE,
+                stderr=stderr,
+            )
+            if proc.stdout is None:
+                raise RuntimeError("Discovery server stdout was not captured")
+            lines: queue.Queue[bytes | None] = queue.Queue()
+
+            def read_stdout(stdout: BinaryIO) -> None:
+                try:
+                    for line in stdout:
+                        lines.put(line)
+                finally:
+                    lines.put(None)
+
+            reader = threading.Thread(
+                target=read_stdout,
+                args=(proc.stdout,),
+                name="DiscoveryServerStdout",
+                daemon=True,
+            )
+            reader.start()
+
+            deadline = time.monotonic() + SERVER_STARTUP_TIMEOUT
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(
+                        f"Discovery server did not start within "
+                        f"{SERVER_STARTUP_TIMEOUT} seconds"
+                    )
+                try:
+                    line = lines.get(timeout=remaining)
+                except queue.Empty as exc:
+                    raise TimeoutError(
+                        f"Discovery server did not start within "
+                        f"{SERVER_STARTUP_TIMEOUT} seconds"
+                    ) from exc
+                if line is None:
                     stderr.seek(0)
                     error = stderr.read().decode(errors="replace").strip()
                     raise RuntimeError(
                         f"Discovery server exited during startup: {error}"
                     )
-                continue
-            if b"Running server on port: " in line:
-                break
-        else:
-            proc.terminate()
-            proc.wait(timeout=5)
-            raise RuntimeError("Discovery server did not start within 10 seconds")
+                if b"Running server on port: " in line:
+                    break
 
-        try:
             yield discovery_server_address
         finally:
-            if proc.poll() is None:
-                proc.terminate()
+            if proc is not None:
+                if proc.poll() is None:
+                    try:
+                        proc.terminate()
+                    except ProcessLookupError:
+                        pass
                 try:
                     proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait(timeout=5)
+                if proc.stdout is not None:
+                    proc.stdout.close()
+                if reader is not None:
+                    reader.join(timeout=5)
 
 
 @pytest.fixture
