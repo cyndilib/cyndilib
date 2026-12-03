@@ -72,10 +72,7 @@ class AsyncListenerBase(ABC, Generic[DiscoveredPeerT, ListenerEventT]):
     async def open(self) -> None:
         """Open the listener and start background tasks
         """
-        close_task = self._close_task
-        if close_task is not None:
-            await asyncio.shield(close_task)
-            self._close_task = None
+        await self._wait_for_close_task()
         if self._running:
             return
         if self._listener.is_open():
@@ -99,7 +96,15 @@ class AsyncListenerBase(ABC, Generic[DiscoveredPeerT, ListenerEventT]):
         if self._close_task is None:
             self._running = False
             self._close_task = asyncio.create_task(self._close_listener())
-        await asyncio.shield(self._close_task)
+        await self._wait_for_close_task()
+
+    async def _wait_for_close_task(self) -> None:
+        while (close_task := self._close_task) is not None:
+            try:
+                await asyncio.shield(close_task)
+            finally:
+                if close_task.done() and self._close_task is close_task:
+                    self._close_task = None
 
     async def _close_listener(self) -> None:
         peer_task, listener_task = self._peer_task, self._listener_task

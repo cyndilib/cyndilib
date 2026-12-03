@@ -34,116 +34,6 @@ MAX_EVENT_WAIT = 10
 """Maximum time to wait for events"""
 
 
-def test_close_waits_for_threaded_listener_calls() -> None:
-    """Native listener close must wait for worker-thread calls to finish."""
-    started = threading.Event()
-    release = threading.Event()
-    close_called = False
-
-    class BlockingListener:
-        def __init__(
-            self,
-            url_address: str | None = None,
-            auto_subscribe: bool = True,
-        ) -> None:
-            self.opened = False
-
-        def open(self) -> None:
-            self.opened = True
-
-        def close(self) -> None:
-            nonlocal close_called
-            close_called = True
-
-        def is_open(self) -> bool:
-            return getattr(self, "opened", False)
-
-        def is_connected(self) -> bool:
-            return True
-
-        def wait_for_peer_change(self, timeout: float) -> bool:
-            started.set()
-            release.wait(timeout=5)
-            return False
-
-        def get_peers(self, return_events: bool = False):
-            return []
-
-        def get_events(self, timeout: float):
-            return []
-
-    class BlockingAsyncListener(AsyncListenerBase):
-        @classmethod
-        def _get_listener_cls(cls):
-            return BlockingListener
-
-    async def run_test() -> None:
-        listener = BlockingAsyncListener()
-        await listener.open()
-        for _ in range(20):
-            if started.is_set():
-                break
-            await asyncio.sleep(0.05)
-        assert started.is_set()
-        close_task = asyncio.create_task(listener.close())
-        await asyncio.sleep(0.05)
-        assert not close_called
-        close_task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await close_task
-        assert not close_called
-        release.set()
-        await listener.close()
-        assert close_called
-
-    asyncio.run(run_test())
-
-
-def test_close_unblocks_full_listener_event_queue() -> None:
-    """Shutdown must not require a consumer to drain a full event queue."""
-    class QueuedEventListener:
-        def __init__(
-            self,
-            url_address: str | None = None,
-            auto_subscribe: bool = True,
-        ) -> None:
-            self.opened = False
-            self.read_count = 0
-
-        def open(self) -> None:
-            self.opened = True
-
-        def close(self) -> None:
-            self.opened = False
-
-        def is_open(self) -> bool:
-            return self.opened
-
-        def wait_for_peer_change(self, timeout: float) -> bool:
-            return False
-
-        def get_events(self, timeout: float):
-            self.read_count += 1
-            if self.read_count == 1:
-                return [(object(), "first"), (object(), "second")]
-            return []
-
-    class QueuedEventAsyncListener(AsyncListenerBase):
-        @classmethod
-        def _get_listener_cls(cls):
-            return QueuedEventListener
-
-    async def run_test() -> None:
-        listener = QueuedEventAsyncListener(max_queue_size=1)
-        await listener.open()
-        while listener._listener_event_queue.qsize() < 1:
-            await asyncio.sleep(0.01)
-        await asyncio.wait_for(listener.close(), timeout=1)
-        assert not listener._listener.is_open()
-
-    asyncio.run(run_test())
-
-
 EXPECTED_SENDER_EVENTS_BASE: tuple[SenderEventName, ...] = (
     "source-name",
     "source-url",
@@ -416,3 +306,158 @@ async def test_recv_listener_events(
             # checked below.
             print(f"Timeout waiting for events: {incorrect_events=}")
         assert received_event_names >= set(EXPECTED_RECEIVER_EVENTS_BASE)
+
+
+def test_close_waits_for_threaded_listener_calls() -> None:
+    """Native listener close must wait for worker-thread calls to finish."""
+    started = threading.Event()
+    release = threading.Event()
+    close_called = False
+
+    class BlockingListener:
+        def __init__(
+            self,
+            url_address: str | None = None,
+            auto_subscribe: bool = True,
+        ) -> None:
+            self.opened = False
+
+        def open(self) -> None:
+            self.opened = True
+
+        def close(self) -> None:
+            nonlocal close_called
+            close_called = True
+
+        def is_open(self) -> bool:
+            return self.opened
+
+        def wait_for_peer_change(self, timeout: float) -> bool:
+            started.set()
+            release.wait(timeout=5)
+            return False
+
+        def get_events(self, timeout: float):
+            return []
+
+    class BlockingAsyncListener(AsyncListenerBase):
+        @classmethod
+        def _get_listener_cls(cls):
+            return BlockingListener
+
+    async def run_test() -> None:
+        listener = BlockingAsyncListener()
+        await listener.open()
+        for _ in range(20):
+            if started.is_set():
+                break
+            await asyncio.sleep(0.05)
+        assert started.is_set()
+        close_task = asyncio.create_task(listener.close())
+        await asyncio.sleep(0.05)
+        assert not close_called
+        close_task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await close_task
+        assert not close_called
+        release.set()
+        await listener.close()
+        assert close_called
+        assert listener._close_task is None
+
+    asyncio.run(run_test())
+
+
+def test_close_unblocks_full_listener_event_queue() -> None:
+    """Shutdown must not require a consumer to drain a full event queue."""
+    class QueuedEventListener:
+        def __init__(
+            self,
+            url_address: str | None = None,
+            auto_subscribe: bool = True,
+        ) -> None:
+            self.opened = False
+            self.read_count = 0
+
+        def open(self) -> None:
+            self.opened = True
+
+        def close(self) -> None:
+            self.opened = False
+
+        def is_open(self) -> bool:
+            return self.opened
+
+        def wait_for_peer_change(self, timeout: float) -> bool:
+            return False
+
+        def get_events(self, timeout: float):
+            self.read_count += 1
+            if self.read_count == 1:
+                return [(object(), "first"), (object(), "second")]
+            return []
+
+    class QueuedEventAsyncListener(AsyncListenerBase):
+        @classmethod
+        def _get_listener_cls(cls):
+            return QueuedEventListener
+
+    async def run_test() -> None:
+        listener = QueuedEventAsyncListener(max_queue_size=1)
+        await listener.open()
+        while listener._listener_event_queue.qsize() < 1:
+            await asyncio.sleep(0.01)
+        await asyncio.wait_for(listener.close(), timeout=1)
+        assert not listener._listener.is_open()
+        assert listener._close_task is None
+
+    asyncio.run(run_test())
+
+
+def test_close_releases_failed_shutdown_task() -> None:
+    """A failed background task must not prevent reopening the listener."""
+    class FailingListener:
+        def __init__(
+            self,
+            url_address: str | None = None,
+            auto_subscribe: bool = True,
+        ) -> None:
+            self.opened = False
+            self.fail_next_event_read = True
+
+        def open(self) -> None:
+            self.opened = True
+
+        def close(self) -> None:
+            self.opened = False
+
+        def is_open(self) -> bool:
+            return self.opened
+
+        def wait_for_peer_change(self, timeout: float) -> bool:
+            return False
+
+        def get_events(self, timeout: float):
+            if self.fail_next_event_read:
+                self.fail_next_event_read = False
+                raise RuntimeError("event read failed")
+            return []
+
+    class FailingAsyncListener(AsyncListenerBase):
+        @classmethod
+        def _get_listener_cls(cls):
+            return FailingListener
+
+    async def run_test() -> None:
+        listener = FailingAsyncListener()
+        await listener.open()
+        await asyncio.sleep(0.05)
+        with pytest.raises(RuntimeError, match="event read failed"):
+            await listener.close()
+        assert listener._close_task is None
+
+        await listener.open()
+        await listener.close()
+        assert listener._close_task is None
+
+    asyncio.run(run_test())
