@@ -63,8 +63,10 @@ jobs:
       - name: Compile tests
         run: uv run python build_tests.py
       - name: Run tests
+        id: tests
         run: uv run pytest --skip-flaky -m "not asyncio"
       - name: Run asyncio tests
+        if: ${{ !cancelled() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
         run: uv run pytest -n=0 -m "asyncio"
 
   lint:

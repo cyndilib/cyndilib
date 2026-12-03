@@ -88,9 +88,58 @@ def test_close_waits_for_threaded_listener_calls() -> None:
         close_task = asyncio.create_task(listener.close())
         await asyncio.sleep(0.05)
         assert not close_called
+        close_task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await close_task
+        assert not close_called
         release.set()
-        await close_task
+        await listener.close()
         assert close_called
+
+    asyncio.run(run_test())
+
+
+def test_close_unblocks_full_listener_event_queue() -> None:
+    """Shutdown must not require a consumer to drain a full event queue."""
+    class QueuedEventListener:
+        def __init__(
+            self,
+            url_address: str | None = None,
+            auto_subscribe: bool = True,
+        ) -> None:
+            self.opened = False
+            self.read_count = 0
+
+        def open(self) -> None:
+            self.opened = True
+
+        def close(self) -> None:
+            self.opened = False
+
+        def is_open(self) -> bool:
+            return self.opened
+
+        def wait_for_peer_change(self, timeout: float) -> bool:
+            return False
+
+        def get_events(self, timeout: float):
+            self.read_count += 1
+            if self.read_count == 1:
+                return [(object(), "first"), (object(), "second")]
+            return []
+
+    class QueuedEventAsyncListener(AsyncListenerBase):
+        @classmethod
+        def _get_listener_cls(cls):
+            return QueuedEventListener
+
+    async def run_test() -> None:
+        listener = QueuedEventAsyncListener(max_queue_size=1)
+        await listener.open()
+        while listener._listener_event_queue.qsize() < 1:
+            await asyncio.sleep(0.01)
+        await asyncio.wait_for(listener.close(), timeout=1)
+        assert not listener._listener.is_open()
 
     asyncio.run(run_test())
 
