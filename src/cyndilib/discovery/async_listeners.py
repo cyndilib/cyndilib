@@ -55,6 +55,7 @@ class AsyncListenerBase(ABC, Generic[DiscoveredPeerT, ListenerEventT]):
         self._event_consumer_lock = asyncio.Lock()
         self._peer_task: asyncio.Task | None = None
         self._listener_task: asyncio.Task | None = None
+        self._close_task: asyncio.Task | None = None
         self._peer_event_queue = asyncio.Queue[PeerEvent[DiscoveredPeerT] | None](
             maxsize=max_queue_size,
         )
@@ -71,6 +72,7 @@ class AsyncListenerBase(ABC, Generic[DiscoveredPeerT, ListenerEventT]):
     async def open(self) -> None:
         """Open the listener and start background tasks
         """
+        await self._wait_for_close_task()
         if self._running:
             return
         if self._listener.is_open():
@@ -91,19 +93,50 @@ class AsyncListenerBase(ABC, Generic[DiscoveredPeerT, ListenerEventT]):
     async def close(self) -> None:
         """Close the listener and stop background tasks
         """
-        self._running = False
+        if self._close_task is None:
+            self._running = False
+            self._close_task = asyncio.create_task(self._close_listener())
+        await self._wait_for_close_task()
+
+    async def _wait_for_close_task(self) -> None:
+        while (close_task := self._close_task) is not None:
+            try:
+                await asyncio.shield(close_task)
+            finally:
+                if close_task.done() and self._close_task is close_task:
+                    self._close_task = None
+
+    async def _close_listener(self) -> None:
         peer_task, listener_task = self._peer_task, self._listener_task
+
+        # Unblock producers before waiting for them. A producer may be blocked
+        # on a full queue after an active native call returns.
+        await self._clear_queue(self._peer_event_queue)
+        await self._clear_queue(self._listener_event_queue)
+
+        # Cancelling a task waiting on asyncio.to_thread() does not stop the
+        # native listener call in the worker thread. Wait for both worker
+        # calls to return before destroying the listener.
+        tasks = [task for task in (peer_task, listener_task) if task is not None]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
         self._peer_task, self._listener_task = None, None
 
-        # Clear the queues in case they're full since this could prevent tasks
-        # from finishing cleanly.
+        # Producers are finished, so sentinels cannot contend with blocked puts.
         await self._clear_queue(self._peer_event_queue)
         await self._clear_queue(self._listener_event_queue)
         await self._peer_event_queue.put(None)
         await self._listener_event_queue.put(None)
-        await self._cancel_task(peer_task)
-        await self._cancel_task(listener_task)
         self._listener.close()
+
+        errors = [
+            result
+            for result in results
+            if isinstance(result, Exception)
+        ]
+        if len(errors) == 1:
+            raise errors[0]
+        if errors:
+            raise ExceptionGroup("Listener background tasks failed", errors)
 
     def is_open(self) -> bool:
         """Check if listener is open
@@ -255,14 +288,6 @@ class AsyncListenerBase(ABC, Generic[DiscoveredPeerT, ListenerEventT]):
 
     def __len__(self) -> int:
         return len(self._listener)
-
-    async def _cancel_task(self, t: asyncio.Task | None) -> None:
-        if t is not None:
-            t.cancel()
-            try:
-                await t
-            except asyncio.CancelledError:
-                pass
 
     async def _clear_queue(self, queue: asyncio.Queue) -> None:
         while not queue.empty():

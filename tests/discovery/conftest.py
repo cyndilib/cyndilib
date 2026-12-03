@@ -1,17 +1,21 @@
 from __future__ import annotations
 
+import asyncio
 import gc
 import queue
+import shlex
 import socket
 import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import AsyncGenerator
 from fractions import Fraction
 from typing import BinaryIO, NamedTuple, Self
 
 import numpy as np
 import pytest
+import pytest_asyncio
 
 from cyndilib import (
     AudioSendFrame,
@@ -20,6 +24,7 @@ from cyndilib import (
     RecvBandwidth,
     RecvColorFormat,
     Sender,
+    Source,
     VideoSendFrame,
 )
 from cyndilib.discovery.run_server import get_run_server_path
@@ -301,6 +306,202 @@ def dummy_receiver(
     ndi_group: str,
 ) -> DummyReceiver:
     return DummyReceiver(
+        name=receiver_name,
+        server=discovery_server_address,
+        group=ndi_group,
+    )
+
+
+@pytest_asyncio.fixture
+async def discovery_server_async(
+    discovery_server_address: HostAddress,
+) -> AsyncGenerator[HostAddress, None]:
+    """Run the discovery server for async listener tests."""
+    host, port = discovery_server_address
+    cmd = get_run_server_path()
+    cmd_str = f"-bind {host} -port {port}"
+    with tempfile.TemporaryFile() as stderr:
+        proc = await asyncio.create_subprocess_exec(
+            str(cmd),
+            *shlex.split(cmd_str),
+            stdout=subprocess.PIPE,
+            stderr=stderr,
+        )
+        try:
+            assert proc.stdout is not None
+            async with asyncio.timeout(10):
+                while True:
+                    line = await proc.stdout.readline()
+                    if not line:
+                        stderr.seek(0)
+                        error = stderr.read().decode(errors="replace").strip()
+                        raise RuntimeError(
+                            f"Discovery server closed stdout before startup: {error}"
+                        )
+                    if b"Running server on port: " in line:
+                        break
+            yield discovery_server_address
+        finally:
+            if proc.returncode is None:
+                try:
+                    proc.terminate()
+                except ProcessLookupError:
+                    pass
+            await proc.wait()
+
+
+class DummyAsyncSender:
+    """A Sender for use in async discovery listener tests."""
+
+    MAX_STARTUP_WAIT = 10
+
+    def __init__(self, name: str, server: HostAddress, group: str) -> None:
+        self.name = name
+        self.server = server
+        self.group = group
+        self.video_frames_sent = 0
+        self.audio_frames_sent = 0
+        self._running = False
+        self._send_task: asyncio.Task | None = None
+        self.ready_event = asyncio.Event()
+
+        width, height = 640, 360
+        chroma_width, chroma_height = width >> 1, height
+        video_data = np.zeros(
+            width * height + (chroma_width * chroma_height * 2),
+            dtype=np.uint8,
+        )
+        video_data[0::2] = 128
+        video_data[1::2] = 16
+        self.video_data = video_data
+        self.audio_data = np.zeros((2, 1600), dtype=np.float32)
+
+        vf = self.video_frame = VideoSendFrame()
+        vf.set_resolution(width, height)
+        vf.set_frame_rate(Fraction(30, 1))
+        vf.set_fourcc(FourCC.UYVY)
+        assert vf.get_data_size() == video_data.size
+
+        af = self.audio_frame = AudioSendFrame()
+        af.sample_rate = 48000
+        af.num_channels = 2
+        af.set_max_num_samples(1600)
+
+        self.sender = Sender(
+            self.name,
+            ndi_groups=self.group,
+            discovery={
+                "enabled": True,
+                "url_address": server.url_address,
+                "use_default_url_address": False,
+            },
+        )
+        self.sender.set_video_frame(vf)
+        self.sender.set_audio_frame(af)
+
+    async def _send_loop(self) -> None:
+        with self.sender:
+            while self._running:
+                await asyncio.to_thread(
+                    self.sender.write_video_and_audio,
+                    self.video_data,
+                    self.audio_data,
+                )
+                self.video_frames_sent += 1
+                self.audio_frames_sent += 1
+                if self.video_frames_sent == 2:
+                    self.ready_event.set()
+
+    async def open(self) -> None:
+        if self._running:
+            return
+        assert self._send_task is None
+        self._running = True
+        self._send_task = asyncio.create_task(self._send_loop())
+        try:
+            async with asyncio.timeout(self.MAX_STARTUP_WAIT):
+                await self.ready_event.wait()
+        except TimeoutError:
+            self._running = False
+            task, self._send_task = self._send_task, None
+            if task is not None:
+                await task
+            raise
+
+    async def close(self) -> None:
+        if not self._running:
+            return
+        self._running = False
+        task, self._send_task = self._send_task, None
+        if task is not None:
+            await task
+        self.ready_event.clear()
+
+    async def __aenter__(self) -> Self:
+        await self.open()
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb) -> None:
+        await self.close()
+
+
+@pytest.fixture
+def dummy_async_sender(
+    discovery_server_address: HostAddress,
+    sender_name: str,
+    ndi_group: str,
+) -> DummyAsyncSender:
+    return DummyAsyncSender(
+        name=sender_name,
+        server=discovery_server_address,
+        group=ndi_group,
+    )
+
+
+class DummyAsyncReceiver:
+    def __init__(self, name: str, server: HostAddress, group: str) -> None:
+        self.name = name
+        self.server = server
+        self.group = group
+        self.receiver: Receiver | None = None
+        self.source: Source | None = None
+
+    @property
+    def connected(self) -> bool:
+        return self.receiver.is_connected() if self.receiver else False
+
+    async def open(self) -> None:
+        self.receiver = Receiver(
+            recv_name=self.name,
+            color_format=RecvColorFormat.UYVY_RGBA,
+            bandwidth=RecvBandwidth.highest,
+            discovery={
+                "enabled": True,
+                "allow_monitoring": True,
+                "url_address": self.server.url_address,
+                "use_default_url_address": False,
+            },
+        )
+
+    async def close(self) -> None:
+        self.receiver = None
+        gc.collect()
+
+    async def __aenter__(self) -> Self:
+        await self.open()
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb) -> None:
+        await self.close()
+
+
+@pytest.fixture
+def dummy_async_receiver(
+    discovery_server_address: HostAddress,
+    receiver_name: str,
+    ndi_group: str,
+) -> DummyAsyncReceiver:
+    return DummyAsyncReceiver(
         name=receiver_name,
         server=discovery_server_address,
         group=ndi_group,
