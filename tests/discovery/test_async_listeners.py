@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
+import threading
 from typing import TYPE_CHECKING
 
 import pytest
@@ -31,6 +32,67 @@ MAX_PEER_EVENT_WAIT = 10
 
 MAX_EVENT_WAIT = 10
 """Maximum time to wait for events"""
+
+
+def test_close_waits_for_threaded_listener_calls() -> None:
+    """Native listener close must wait for worker-thread calls to finish."""
+    started = threading.Event()
+    release = threading.Event()
+    close_called = False
+
+    class BlockingListener:
+        def __init__(
+            self,
+            url_address: str | None = None,
+            auto_subscribe: bool = True,
+        ) -> None:
+            self.opened = False
+
+        def open(self) -> None:
+            self.opened = True
+
+        def close(self) -> None:
+            nonlocal close_called
+            close_called = True
+
+        def is_open(self) -> bool:
+            return getattr(self, "opened", False)
+
+        def is_connected(self) -> bool:
+            return True
+
+        def wait_for_peer_change(self, timeout: float) -> bool:
+            started.set()
+            release.wait(timeout=5)
+            return False
+
+        def get_peers(self, return_events: bool = False):
+            return []
+
+        def get_events(self, timeout: float):
+            return []
+
+    class BlockingAsyncListener(AsyncListenerBase):
+        @classmethod
+        def _get_listener_cls(cls):
+            return BlockingListener
+
+    async def run_test() -> None:
+        listener = BlockingAsyncListener()
+        await listener.open()
+        for _ in range(20):
+            if started.is_set():
+                break
+            await asyncio.sleep(0.05)
+        assert started.is_set()
+        close_task = asyncio.create_task(listener.close())
+        await asyncio.sleep(0.05)
+        assert not close_called
+        release.set()
+        await close_task
+        assert close_called
+
+    asyncio.run(run_test())
 
 
 EXPECTED_SENDER_EVENTS_BASE: tuple[SenderEventName, ...] = (
