@@ -224,13 +224,13 @@ async def wait_for_peer_event(
 
 @pytest.mark.asyncio
 async def test_send_listener(
-    discovery_server: HostAddress,
+    discovery_server_async: HostAddress,
     dummy_async_sender: DummyAsyncSender
 ) -> None:
     """Test send listener detection and removal
     """
     listener = AsyncSendListener(
-        url_address=discovery_server.url_address
+        url_address=discovery_server_async.url_address
     )
     async with listener:
         async with dummy_async_sender:
@@ -242,13 +242,13 @@ async def test_send_listener(
 
 @pytest.mark.asyncio
 async def test_send_listener_with_sender_first(
-    discovery_server: HostAddress,
+    discovery_server_async: HostAddress,
     dummy_async_sender: DummyAsyncSender
 ) -> None:
     """Test send listener with sender opened first
     """
     listener = AsyncSendListener(
-        url_address=discovery_server.url_address
+        url_address=discovery_server_async.url_address
     )
     await dummy_async_sender.open()
     try:
@@ -265,13 +265,13 @@ async def test_send_listener_with_sender_first(
 
 @pytest.mark.asyncio
 async def test_send_listener_events(
-    discovery_server: HostAddress,
+    discovery_server_async: HostAddress,
     dummy_async_sender: DummyAsyncSender
 ) -> None:
     """Test send listener events
     """
     listener = AsyncSendListener(
-        url_address=discovery_server.url_address
+        url_address=discovery_server_async.url_address
     )
     async with listener, dummy_async_sender:
         peer = await wait_for_peer_event(listener, "added", stream_name=dummy_async_sender.name)
@@ -309,13 +309,13 @@ async def test_send_listener_events(
 
 @pytest.mark.asyncio
 async def test_recv_listener(
-    discovery_server: HostAddress,
+    discovery_server_async: HostAddress,
     dummy_async_receiver: DummyAsyncReceiver
 ) -> None:
     """Test recv listener detection and removal
     """
     listener = AsyncRecvListener(
-        url_address=discovery_server.url_address
+        url_address=discovery_server_async.url_address
     )
     async with listener:
         async with dummy_async_receiver:
@@ -329,13 +329,13 @@ async def test_recv_listener(
 @pytest.mark.asyncio
 @pytest.mark.skipif(sys.platform == "win32", reason="Skipped on Windows")
 async def test_recv_listener_events(
-    discovery_server: HostAddress,
+    discovery_server_async: HostAddress,
     dummy_async_receiver: DummyAsyncReceiver
 ) -> None:
     """Test recv listener events
     """
     listener = AsyncRecvListener(
-        url_address=discovery_server.url_address
+        url_address=discovery_server_async.url_address
     )
     async with listener, dummy_async_receiver:
         peer = await wait_for_peer_event(listener, "added", stream_name=dummy_async_receiver.name)
