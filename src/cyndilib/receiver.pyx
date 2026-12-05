@@ -447,6 +447,129 @@ cdef class Receiver:
             mstats.dropped_percent = 0
         return 0
 
+    def set_av_delay(
+        self,
+        *,
+        audio: int | None = None,
+        video: int | None = None
+    ) -> tuple[bool, bool]:
+        """Set a fixed delay for audio and video frames when
+        arriving from the network
+
+        This can be useful to help smooth out network jitter.
+        The delay for each frame type (audio and video) is specified
+        in milliseconds with a value of ``0`` indicating no delay.
+        If a value for either *audio* or *video* is not given (or ``None``),
+        no change will be made for that frame type.
+
+        Note that the delay values are clamped to the range of 0 to 2000 milliseconds
+        by the SDK.  After calling this method, a call to :meth:`get_av_delay`
+        will reflect the actual values.
+
+        .. seealso::
+
+            The `Receiver Video and Audio Delay`_ section of the |NDI| SDK documentation
+
+            .. _Receiver Video and Audio Delay: https://docs.ndi.video/all/developing-with-ndi/sdk/ndi-recv#receiver-video-and-audio-delay
+
+
+        Keyword Arguments:
+            audio (int|None): Audio delay in milliseconds
+                (None indicates no change)
+            video (int|None): Video delay in milliseconds
+                (None indicates no change)
+
+        Returns
+        -------
+        audio_ok : bool
+            True if audio delay was changed
+
+        video_ok : bool
+            True if video delay was changed
+
+
+        Notes
+        -----
+
+        To avoid ambiguity, this method requires the use of keyword arguments:
+
+        >>> receiver = Receiver()
+
+        >>> receiver.set_av_delay(audio=10)           # <- Ok
+        (True, False)
+        >>> receiver.set_av_delay(video=50)           # <- Ok
+        (False, True)
+        >>> receiver.set_av_delay(audio=20, video=60) # <- Ok
+        (True, True)
+        >>> receiver.set_av_delay(0)                  # <- Not Ok, must use keyword
+        Traceback (most recent call last):
+            ...
+        TypeError: set_av_delay() takes exactly 0 positional arguments (1 given)
+
+
+        When the setting a delay to a value that doesn't change it, the return
+        flag for that frame type will be ``False``:
+
+        >>> receiver.set_av_delay(audio=10, video=10)
+        (True, True)
+        >>> receiver.set_av_delay(audio=20, video=10)
+        (True, False)
+        >>> receiver.set_av_delay(audio=20, video=20)
+        (False, True)
+        >>> receiver.set_av_delay(audio=20, video=20)
+        (False, False)
+        >>> receiver.set_av_delay(audio=None, video=None)
+        (False, False)
+
+
+        .. versionadded:: 0.1.5
+
+            This is a new feature in |NDI| 6.4
+        """
+        cdef bint audio_ok = False, video_ok = False
+        if audio is not None:
+            audio_ok = self._set_audio_delay(audio)
+        if video is not None:
+            video_ok = self._set_video_delay(video)
+        return audio_ok, video_ok
+
+    def get_av_delay(self) -> tuple[int, int]:
+        """Get the current fixed delay for audio and video frames when
+        arriving from the network
+
+
+        .. seealso:: :meth:`set_av_delay`
+
+        Returns
+        -------
+        audio_delay : int
+            Audio delay in milliseconds
+
+        video_delay : int
+            Video delay in milliseconds
+
+
+        .. versionadded:: 0.1.5
+
+            This is a new feature in |NDI| 6.4
+        """
+        cdef int video, audio
+        video = self._get_video_delay()
+        audio = self._get_audio_delay()
+        return audio, video
+
+    cdef bint _set_video_delay(self, int delay_ms) except -1 nogil:
+        return NDIlib_recv_set_video_delay(self.ptr, delay_ms)
+
+    cdef int _get_video_delay(self) except? 0x7fffffff nogil:
+        return NDIlib_recv_get_video_delay(self.ptr)
+
+    cdef bint _set_audio_delay(self, int delay_ms) except -1 nogil:
+        return NDIlib_recv_set_audio_delay(self.ptr, delay_ms)
+
+    cdef int _get_audio_delay(self) except? 0x7fffffff nogil:
+        return NDIlib_recv_get_audio_delay(self.ptr)
+
     @property
     def program_tally(self):
         """Indicates the program tally state as set by :meth:`set_source_tally_program`
