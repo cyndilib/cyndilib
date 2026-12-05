@@ -151,6 +151,7 @@ before-all = [
     "yum install -y --setopt=minrate=1M --setopt=timeout=30 avahi-libs",
     "uv export --frozen --no-emit-project --no-build --only-group test -o pylock.toml",
 ]
+repair-wheel-command = "auditwheel repair --exclude libndi_advanced.so.6 -w {dest_dir} {wheel}"
 
 [tool.cibuildwheel.windows]
 repair-wheel-command = ""
@@ -165,3 +166,4 @@ before-all = [
 [[tool.cibuildwheel.overrides]]
 select = "*-macosx*"
 dependency-versions = "./constraints-macosx.txt"
+repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} --exclude libndi_advanced.dylib -w {dest_dir} -v {wheel}"
