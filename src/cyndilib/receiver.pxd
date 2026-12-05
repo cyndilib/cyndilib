@@ -92,6 +92,10 @@ cdef class Receiver:
     cdef int _get_num_connections(self) except? -1 nogil
     cdef bint _wait_for_connect(self, float timeout) except -1 nogil
     cdef int _update_performance(self) except -1 nogil
+    cdef bint _set_video_delay(self, int delay_ms) except -1 nogil
+    cdef int _get_video_delay(self) except? 0x7fffffff nogil
+    cdef bint _set_audio_delay(self, int delay_ms) except -1 nogil
+    cdef int _get_audio_delay(self) except? 0x7fffffff nogil
     cpdef set_source_tally_program(self, bint value)
     cpdef set_source_tally_preview(self, bint value)
     cdef int _set_source_tally(self, bint program, bint preview) except -1 nogil
