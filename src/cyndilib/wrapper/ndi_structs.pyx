@@ -358,6 +358,7 @@ cdef int calc_fourcc_pack_info(FourCCPackInfo* p, size_t frame_line_stride=0) ex
         p.bits_per_pixel = 64
         expected_line_stride = sizeof(uint16_t) * xres
         if frame_line_stride:
+            padded_bytes_per_line = frame_line_stride - expected_line_stride
             p.line_strides[0] = frame_line_stride
         else:
             p.line_strides[0] = expected_line_stride
