@@ -67,6 +67,7 @@ cdef extern from "Processing.NDI.structs.h" nogil:
         NDIlib_FourCC_video_type_YV12
         NDIlib_FourCC_type_YV12
 
+        #// Planar 8bit 4:2:0 video format.
         #// The first buffer is an 8bpp luminance buffer.
         #// Immediately following this is a 8bpp Cb buffer.
         #// Immediately following this is a 8bpp Cr buffer.
@@ -98,6 +99,37 @@ cdef extern from "Processing.NDI.structs.h" nogil:
         #// Color ordering in memory is red, green, blue, 255.
         NDIlib_FourCC_video_type_RGBX
         NDIlib_FourCC_type_RGBX
+
+
+        # // Planar 8-bit 4:4:4 video format.
+        # // The first buffer is an 8bpp luminance buffer.
+        # // Immediately following this is a 8bpp Cb buffer.
+        # // Immediately following this is a 8bpp Cr buffer.
+        NDIlib_FourCC_video_type_NA48
+        NDIlib_FourCC_type_NA48
+
+        # // Planar 8-bit 4:4:4 video format.
+        # // The first buffer is an 8bpp luminance buffer.
+        # // Immediately following this is a 8bpp Cb buffer.
+        # // Immediately following this is a 8bpp Cr buffer.
+        # // Immediately following this is a 8bpp Alpha buffer.
+        NDIlib_FourCC_video_type_NB48
+        NDIlib_FourCC_type_NB48
+
+        # // Planar 16-bit 4:4:4 video format.
+        # // The first buffer is an 16bpp luminance buffer.
+        # // Immediately following this is a 16bpp Cb buffer.
+        # // Immediately following this is a 16bpp Cr buffer.
+        NDIlib_FourCC_video_type_NA4G
+        NDIlib_FourCC_type_NA4G
+
+        # // Planar 16-bit 4:4:4 video format.
+        # // The first buffer is an 16bpp luminance buffer.
+        # // Immediately following this is a 16bpp Cb buffer.
+        # // Immediately following this is a 16bpp Cr buffer.
+        # // Immediately following this is a 16bpp Alpha buffer.
+        NDIlib_FourCC_video_type_NB4G
+        NDIlib_FourCC_type_NB4G
 
         #// Make sure this is a 32-bit enumeration.
         # NDIlib_FourCC_video_type_max
@@ -313,6 +345,10 @@ cpdef enum FourCC:
     BGRX = NDIlib_FourCC_video_type_BGRX
     RGBA = NDIlib_FourCC_video_type_RGBA
     RGBX = NDIlib_FourCC_video_type_RGBX
+    NA48 = NDIlib_FourCC_video_type_NA48
+    NB48 = NDIlib_FourCC_video_type_NB48
+    NA4G = NDIlib_FourCC_video_type_NA4G
+    NB4G = NDIlib_FourCC_video_type_NB4G
 
 cdef inline NDIlib_FourCC_video_type_e fourcc_type_cast(FourCC value) noexcept nogil:
     return <NDIlib_FourCC_video_type_e>value

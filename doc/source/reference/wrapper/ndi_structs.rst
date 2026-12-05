@@ -217,6 +217,66 @@ FourCC
 
         Like :attr:`BGRA` but with no alpha component
 
+    .. attribute:: NA48
+
+        Planar ``YCbCr`` format using ``4:4:4`` video format with 8bpp.
+        It is formed from three full-resolution planes in memory: Y, then U, then V.
+
+        :term:`line stride` (all planes)
+            ``xres * sizeof(uint8_t)``
+
+        Size in bytes (all planes)
+            ``xres * sizeof(uint8_t) * yres * 3``
+
+        .. versionadded:: 0.1.5
+
+            This is a new feature in |NDI| 6.4
+
+    .. attribute:: NB48
+
+        Planar ``YCbCr + Alpha`` format using ``4:4:4:4`` with 8bpp.
+        It is formed from four full-resolution planes in memory: Y, U, V, then A.
+
+        :term:`line stride` (all planes)
+            ``xres * sizeof(uint8_t)``
+
+        Size in bytes (all planes)
+            ``xres * sizeof(uint8_t) * yres * 4``
+
+        .. versionadded:: 0.1.5
+
+            This is a new feature in |NDI| 6.4
+
+    .. attribute:: NA4G
+
+        Planar ``YCbCr`` format using ``4:4:4`` with 16bpp.
+        It is formed from three full-resolution planes in memory: Y, then U, then V.
+
+        :term:`line stride` (all planes)
+            ``xres * sizeof(uint16_t)``
+
+        Size in bytes (all planes)
+            ``xres * sizeof(uint16_t) * yres * 3``
+
+        .. versionadded:: 0.1.5
+
+            This is a new feature in |NDI| 6.4
+
+    .. attribute:: NB4G
+
+        Planar ``YCbCr + Alpha`` format using ``4:4:4:4`` with 16bpp.
+        It is formed from four full-resolution planes in memory: Y, U, V, then A.
+
+        :term:`line stride` (all planes)
+            ``xres * sizeof(uint16_t)``
+
+        Size in bytes (all planes)
+            ``xres * sizeof(uint16_t) * yres * 4``
+
+        .. versionadded:: 0.1.5
+
+            This is a new feature in |NDI| 6.4
+
 
 
 .. _FourCC types: https://en.wikipedia.org/wiki/FourCC

@@ -75,12 +75,13 @@ def test_pack_info(extended_resolutions, fourcc):
         xres, yres = resolution
         vf.set_resolution(xres, yres)
 
+        is_444 = fourcc in [FourCC.NA48, FourCC.NB48, FourCC.NA4G, FourCC.NB4G]
         is_422 = fourcc in [FourCC.UYVA, FourCC.UYVY, FourCC.P216, FourCC.PA16]
         is_420 = fourcc in [FourCC.YV12, FourCC.I420, FourCC.NV12]
-        is_16_bit = fourcc in [FourCC.P216, FourCC.PA16]
-        is_rgb = not is_422 and not is_420
-        has_alpha = fourcc in [FourCC.UYVA, FourCC.PA16, FourCC.RGBA, FourCC.BGRA]
-        print(f'{fourcc=}, {is_422=}, {is_420=}, {is_16_bit=}, {is_rgb=}, {has_alpha=}')
+        is_16_bit = fourcc in [FourCC.P216, FourCC.PA16, FourCC.NA4G, FourCC.NB4G]
+        is_rgb = not is_422 and not is_420 and not is_444
+        has_alpha = fourcc in [FourCC.UYVA, FourCC.PA16, FourCC.RGBA, FourCC.BGRA, FourCC.NB48, FourCC.NB4G]
+        print(f'{fourcc=}, {is_444=}, {is_422=}, {is_420=}, {is_16_bit=}, {is_rgb=}, {has_alpha=}')
 
         vf.set_fourcc(fourcc)
         bfr_size = vf.get_buffer_size()

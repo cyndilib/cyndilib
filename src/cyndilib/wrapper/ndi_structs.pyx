@@ -301,6 +301,74 @@ cdef int calc_fourcc_pack_info(FourCCPackInfo* p, size_t frame_line_stride=0) ex
         else:
             p.line_strides[0] = expected_line_stride
         p.total_size = p.line_strides[0] * yres
+
+    # 4:4:4 Planar YUV, 8-bits per component
+    elif p.fourcc == FourCC.NA48:
+        p.num_planes = 3
+        p.bits_per_pixel = 24
+        expected_line_stride = sizeof(uint8_t) * xres
+        if frame_line_stride:
+            padded_bytes_per_line = frame_line_stride - expected_line_stride
+            p.line_strides[0] = frame_line_stride
+        else:
+            p.line_strides[0] = expected_line_stride
+        p.stride_offsets[1] = p.line_strides[0] * yres
+        p.line_strides[1] = p.line_strides[0]
+        p.stride_offsets[2] = p.stride_offsets[1] + p.line_strides[1] * yres
+        p.line_strides[2] = p.line_strides[0]
+        p.total_size = p.stride_offsets[2] + p.line_strides[2] * yres
+
+    # 4:4:4:4 Planar YUVA, 8-bits per component
+    elif p.fourcc == FourCC.NB48:
+        p.num_planes = 4
+        p.bits_per_pixel = 32
+        expected_line_stride = sizeof(uint8_t) * xres
+        if frame_line_stride:
+            padded_bytes_per_line = frame_line_stride - expected_line_stride
+            p.line_strides[0] = frame_line_stride
+        else:
+            p.line_strides[0] = expected_line_stride
+        p.stride_offsets[1] = p.line_strides[0] * yres
+        p.line_strides[1] = p.line_strides[0]
+        p.stride_offsets[2] = p.stride_offsets[1] + p.line_strides[1] * yres
+        p.line_strides[2] = p.line_strides[0]
+        p.stride_offsets[3] = p.stride_offsets[2] + p.line_strides[2] * yres
+        p.line_strides[3] = p.line_strides[0]
+        p.total_size = p.stride_offsets[3] + p.line_strides[3] * yres
+
+    # 4:4:4 Planar YUV, 16-bits per component
+    elif p.fourcc == FourCC.NA4G:
+        p.num_planes = 3
+        p.bits_per_pixel = 48
+        expected_line_stride = sizeof(uint16_t) * xres
+        if frame_line_stride:
+            padded_bytes_per_line = frame_line_stride - expected_line_stride
+            p.line_strides[0] = frame_line_stride
+        else:
+            p.line_strides[0] = expected_line_stride
+        p.stride_offsets[1] = p.line_strides[0] * yres
+        p.line_strides[1] = p.line_strides[0]
+        p.stride_offsets[2] = p.stride_offsets[1] + p.line_strides[1] * yres
+        p.line_strides[2] = p.line_strides[0]
+        p.total_size = p.stride_offsets[2] + p.line_strides[2] * yres
+
+    # 4:4:4:4 Planar YUVA, 16-bits per component
+    elif p.fourcc == FourCC.NB4G:
+        p.num_planes = 4
+        p.bits_per_pixel = 64
+        expected_line_stride = sizeof(uint16_t) * xres
+        if frame_line_stride:
+            padded_bytes_per_line = frame_line_stride - expected_line_stride
+            p.line_strides[0] = frame_line_stride
+        else:
+            p.line_strides[0] = expected_line_stride
+        p.stride_offsets[1] = p.line_strides[0] * yres
+        p.line_strides[1] = p.line_strides[0]
+        p.stride_offsets[2] = p.stride_offsets[1] + p.line_strides[1] * yres
+        p.line_strides[2] = p.line_strides[0]
+        p.stride_offsets[3] = p.stride_offsets[2] + p.line_strides[2] * yres
+        p.line_strides[3] = p.line_strides[0]
+        p.total_size = p.stride_offsets[3] + p.line_strides[3] * yres
     else:
         raise_withgil(PyExc_ValueError, 'Unknown FourCC type')
 

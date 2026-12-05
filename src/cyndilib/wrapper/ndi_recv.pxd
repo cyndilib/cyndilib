@@ -20,6 +20,8 @@ cdef extern from "Processing.NDI.Recv.h" nogil:
         NDIlib_recv_bandwidth_audio_only
         NDIlib_recv_bandwidth_lowest
         NDIlib_recv_bandwidth_highest
+        NDIlib_recv_bandwidth_video_only_lowest
+        NDIlib_recv_bandwidth_video_only_highest
 
         # // Make sure this is a 32-bit enumeration.
         # NDIlib_recv_bandwidth_max = 0x7fffffff
@@ -65,6 +67,22 @@ cdef extern from "Processing.NDI.Recv.h" nogil:
         # //      No alpha channel : P216, or UYVY
         # //      Alpha channel    : PA16 or UYVA
         NDIlib_recv_color_format_best
+
+        # // This format will try to provide the video in the format that is the closest to native for the incoming
+        # // codec yielding the highest quality. Specifically, this allows for receiving on 16bpp color from many
+        # // sources and also allows for 4:4:4 color formats to be delivered in their native format.
+        # //
+        # // When using this format, you should consider than allow_video_fields is true, and individual fields
+        # // will always be delivered.
+        # //
+        # // For most video sources on most platforms, this will follow the following conventions
+        # //   If the source video is a 4:4:4,
+        # //      No alpha channel : NA4G (16-bit) or NA48 (8-bit) -- both YUV planar formats
+        # //      Alpha channel    : NB4G (16-bit) or NB48 (8-bit) -- both YUVA planar formats
+        # //   Otherwise,
+        # //      No alpha channel : P216 or UYVY
+        # //      Alpha channel    : PA16 or UYVA
+        NDIlib_recv_color_format_best_444
 
         # // Legacy definitions for backwards compatibility.
         NDIlib_recv_color_format_e_BGRX_BGRA
@@ -245,11 +263,34 @@ cdef extern from "Processing.NDI.Recv.h" nogil:
     bint NDIlib_recv_get_source_name(NDIlib_recv_instance_t p_instance, const char** p_source_name, uint32_t timeout_in_ms)
 
 
+    # // Set a fixed delay for video frames when arriving from the network. This can be useful to help smooth out
+    # // network jitter. The delay is specified in milliseconds. A value of 0 indicates no delay. The default value
+    # // is 0.
+    # PROCESSINGNDILIB_API
+    bint NDIlib_recv_set_video_delay(NDIlib_recv_instance_t p_instance, int delay_in_ms)
+
+    # // Get the current fixed delay for video frames when arriving from the network.
+    # PROCESSINGNDILIB_API
+    int NDIlib_recv_get_video_delay(NDIlib_recv_instance_t p_instance)
+
+    # // Set a fixed delay for audio frames when arriving from the network. This can be useful to help smooth out
+    # // network jitter. The delay is specified in milliseconds. A value of 0 indicates no delay. The default value
+    # // is 0.
+    # PROCESSINGNDILIB_API
+    bint NDIlib_recv_set_audio_delay(NDIlib_recv_instance_t p_instance, int delay_in_ms)
+
+    # // Get the current fixed delay for audio frames when arriving from the network.
+    # PROCESSINGNDILIB_API
+    int NDIlib_recv_get_audio_delay(NDIlib_recv_instance_t p_instance)
+
+
 cpdef enum RecvBandwidth:
     metadata_only = NDIlib_recv_bandwidth_metadata_only
     audio_only = NDIlib_recv_bandwidth_audio_only
     lowest = NDIlib_recv_bandwidth_lowest
     highest = NDIlib_recv_bandwidth_highest
+    video_only_lowest = NDIlib_recv_bandwidth_video_only_lowest
+    video_only_highest = NDIlib_recv_bandwidth_video_only_highest
 
 cdef inline NDIlib_recv_bandwidth_e recv_bandwidth_cast(RecvBandwidth value) noexcept nogil:
     return <NDIlib_recv_bandwidth_e>value
@@ -264,6 +305,7 @@ cpdef enum RecvColorFormat:
     UYVY_RGBA = NDIlib_recv_color_format_UYVY_RGBA
     fastest = NDIlib_recv_color_format_fastest
     best = NDIlib_recv_color_format_best
+    best_444 = NDIlib_recv_color_format_best_444
 
 cdef inline NDIlib_recv_color_format_e recv_format_cast(RecvColorFormat value) noexcept nogil:
     return <NDIlib_recv_color_format_e>value
