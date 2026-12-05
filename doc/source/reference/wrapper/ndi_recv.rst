@@ -21,6 +21,24 @@ RecvBandwidth
 
     .. attribute:: highest
 
+    .. attribute:: video_only_highest
+
+        Receives metadata and video at full bandwidth and resolution,
+        but without audio.
+
+        .. versionadded:: 0.1.5
+
+            This is a new feature in |NDI| 6.4
+
+    .. attribute:: video_only_lowest
+
+        Receives metadata and video at a lower bandwidth and resolution,
+        but without audio.
+
+        .. versionadded:: 0.1.5
+
+            This is a new feature in |NDI| 6.4
+
 
 RecvColorFormat
 ---------------
@@ -83,3 +101,12 @@ RecvColorFormat
 
         Alpha channel
             :attr:`~.ndi_structs.FourCC.PA16` or :attr:`~.ndi_structs.FourCC.UYVA`
+
+    .. attribute:: best_444
+
+        This format works like :attr:`best`, but when the compressed video is 4:4:4, it is delivered in its native
+        4:4:4 format. Like :attr:`best`, it always delivers individual fields.
+
+        .. versionadded:: 0.1.5
+
+            This is a new feature in |NDI| 6.4
