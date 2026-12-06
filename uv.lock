@@ -355,6 +355,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-codspeed" },
+    { name = "pytest-cython" },
     { name = "pytest-doctestplus" },
     { name = "pytest-profiling" },
     { name = "pytest-xdist" },
@@ -386,6 +387,7 @@ test = [
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-codspeed" },
+    { name = "pytest-cython" },
     { name = "pytest-doctestplus" },
     { name = "pytest-xdist" },
     { name = "ruff" },
@@ -411,6 +413,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
     { name = "pytest-codspeed", specifier = ">=4.0.0" },
+    { name = "pytest-cython", specifier = ">=0.4.0" },
     { name = "pytest-doctestplus" },
     { name = "pytest-profiling" },
     { name = "pytest-xdist" },
@@ -441,6 +444,7 @@ test = [
     { name = "pytest" },
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
     { name = "pytest-codspeed", specifier = ">=4.0.0" },
+    { name = "pytest-cython", specifier = ">=0.4.0" },
     { name = "pytest-doctestplus" },
     { name = "pytest-xdist" },
     { name = "ruff", specifier = ">=0.17.2" },
@@ -1222,6 +1226,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/a8/69/d40d498e54ff9844c2e91f6a1f006156875685b27b822d99c7f000a33692/pytest_codspeed-5.0.4-cp315-cp315t-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:d793f5dc33a8bc89650ee3217080553b900c9bca4d910d112db938813f3efce6", size = 933746, upload-time = "2026-10-31T08:35:22.64Z" },
     { url = "https://files.pythonhosted.org/packages/90/67/c4bd3c6124c37182bebd32cb7a788e4c38bbc0c2399498019849bc5f48cb/pytest_codspeed-5.0.4-cp315-cp315t-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:d122d6a5ffa1c6665f5e8582cdf1ab0a71f3c956fc45a10efa1dc68b0c03953f", size = 934980, upload-time = "2026-10-31T08:35:53.252Z" },
     { url = "https://files.pythonhosted.org/packages/3a/13/0856162295ae7c46f7dd7998c51f1634a0fd5bf0e25ff82a93e23ff1feda/pytest_codspeed-5.0.4-py3-none-any.whl", hash = "sha256:9ff6d29a5bf3cbaebea71163d899aa67bb1cd57fe168de0b5e984d05ec2463d8", size = 74574, upload-time = "2026-10-31T08:35:48.754Z" },
+]
+
+[[package]]
+name = "pytest-cython"
+version = "0.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pytest" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f9/58/fafbcf474da6ae2f6cf6b159e2d38d01961deada7a806f88edd926bb1b2d/pytest_cython-0.4.0.tar.gz", hash = "sha256:a569ab4b0f129a2b2e6c0c998ed279b11eca3144d72a313cde24a176a8729690", size = 12144, upload-time = "2026-03-11T20:55:29.612Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d4/f1/8c76e174dc69374ba847bf001c7686f9410acf1bf1e2d557441eaad4cc1e/pytest_cython-0.4.0-py3-none-any.whl", hash = "sha256:b1348912d0f8a5aaacaf156e8bb3d7c905e3fd44e1ffbafeeb201b86a88738c4", size = 5750, upload-time = "2026-03-11T20:55:28.609Z" },
 ]
 
 [[package]]
