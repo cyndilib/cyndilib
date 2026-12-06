@@ -41,8 +41,10 @@ cdef class SendListener(BaseListener):
     This class also implements the context manager protocol, allowing use with the
     :keyword:`with` statement:
 
-    >>> with SendListener() as send_listener:
-    ...     pass
+    .. code-block:: python
+
+        with SendListener() as send_listener:
+            pass
 
     After opening the listener, the :meth:`get_peers` method can be used to
     retrieve the list of currently discovered senders.  This should be done periodically
@@ -69,8 +71,10 @@ cdef class SendListener(BaseListener):
 
     or via iteration:
 
-    >>> for sender in send_listener:
-    ...     ...
+    .. code-block:: python
+
+        for sender in send_listener:
+            ...
 
 
     Attributes:
