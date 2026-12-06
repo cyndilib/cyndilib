@@ -239,8 +239,10 @@ class AsyncListenerBase(ABC, Generic[DiscoveredPeerT, ListenerEventT]):
         This is an :term:`asynchronous iterator` and can be used with in an
         :keyword:`async for` loop:
 
-        >>> async for e in listener.peer_events():
-        ...     print(e)
+        .. code-block:: python
+
+            async for e in listener.peer_events():
+                print(e)
 
         .. important::
             Only one consumer may use this method or its counterpart
@@ -261,8 +263,10 @@ class AsyncListenerBase(ABC, Generic[DiscoveredPeerT, ListenerEventT]):
         This is an :term:`asynchronous iterator` and can be used with in an
         :keyword:`async for` loop:
 
-        >>> async for e in listener.listener_events():
-        ...     print(e)
+        .. code-block:: python
+
+            async for e in listener.listener_events():
+                print(e)
 
         .. important::
             Only one consumer may use this method or its counterpart
@@ -375,8 +379,10 @@ class AsyncRecvListener(AsyncListenerBase[DiscoveredReceiver, ReceiveListenerEve
     This class can be used as an :term:`asynchronous context manager`, supporting
     use with in an :keyword:`async with` block:
 
-    >>> async with AsyncRecvListener(...) as listener:
-    >>>     ...
+    .. code-block:: python
+
+        async with AsyncRecvListener(...) as listener:
+            ...
 
     Or alternatively, the :meth:`open` and :meth:`close` methods can be used.
 
@@ -385,25 +391,31 @@ class AsyncRecvListener(AsyncListenerBase[DiscoveredReceiver, ReceiveListenerEve
     Peer updates can be retrieved via :meth:`wait_for_peer_event` or iterating
     over :meth:`peer_events`:
 
-    >>> async for peer in listener.peer_events():
-    >>>     ...
+    .. code-block:: python
+
+        async for peer in listener.peer_events():
+            ...
 
     Events can be retrieved via the :meth:`wait_for_peer_event` or iterating
     over the :meth:`listener_events`:
 
-    >>> async for event in listener.listener_events():
-    >>>     ...
+    .. code-block:: python
+
+        async for event in listener.listener_events():
+            ...
 
     Accessing the discovered peers is similar to the
     :class:`synchronous listener<.RecvListener>`, including indexing, iteration,
     containment and length:
 
-    >>> if b"uuid" in listener:
-    >>>     ...
-    >>> listener[b"uuid"]
-    >>> len(listener)
-    >>> for peer in listener:
-    >>>     ...
+    .. code-block:: python
+
+        if b"uuid" in listener:
+            ...
+        listener[b"uuid"]
+        len(listener)
+        for peer in listener:
+            ...
 
 
     """
@@ -429,8 +441,10 @@ class AsyncSendListener(AsyncListenerBase[DiscoveredSender, SendListenerEvent]):
     This class can be used as an :term:`asynchronous context manager`, supporting
     use with in an :keyword:`async with` block:
 
-    >>> async with AsyncSendListener(...) as listener:
-    >>>     ...
+    .. code-block:: python
+
+        async with AsyncSendListener(...) as listener:
+            ...
 
     Or alternatively, the :meth:`open` and :meth:`close` methods can be used.
 
@@ -439,25 +453,31 @@ class AsyncSendListener(AsyncListenerBase[DiscoveredSender, SendListenerEvent]):
     Peer updates can be retrieved via :meth:`wait_for_peer_event` or iterating
     over :meth:`peer_events`:
 
-    >>> async for peer in listener.peer_events():
-    >>>     ...
+    .. code-block:: python
+
+        async for peer in listener.peer_events():
+            ...
 
     Events can be retrieved via the :meth:`wait_for_peer_event` or iterating
     over the :meth:`listener_events`:
 
-    >>> async for event in listener.listener_events():
-    >>>     ...
+    .. code-block:: python
+
+        async for event in listener.listener_events():
+            ...
 
     Accessing the discovered peers is similar to the
     :class:`synchronous listener<.SendListener>`, including indexing, iteration,
     containment and length:
 
-    >>> if b"uuid" in listener:
-    >>>     ...
-    >>> listener[b"uuid"]
-    >>> len(listener)
-    >>> for peer in listener:
-    >>>     ...
+    .. code-block:: python
+
+        if b"uuid" in listener:
+            ...
+        listener[b"uuid"]
+        len(listener)
+        for peer in listener:
+            ...
 
 
     """

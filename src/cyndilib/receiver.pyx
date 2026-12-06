@@ -858,7 +858,7 @@ cdef class PTZ:
         The assumption is that this function is called continuously,
         for example while pressing a button in a GUI or HID.
 
-        >>> for _ in range(0, 100):
+        >>> for _ in range(0, 100): # doctest: +SKIP
         ...     time.sleep(0.05)
         ...     receiver.ptz.zoom(.5)
 
@@ -877,7 +877,7 @@ cdef class PTZ:
         The assumption is that this function is called continuously,
         for example while pressing a button in a GUI or HID.
 
-        >>> for _ in range(0, 100):
+        >>> for _ in range(0, 100): # doctest: +SKIP
         ...     time.sleep(0.05)
         ...     receiver.ptz.pan_and_tilt(.5)
 
@@ -898,7 +898,7 @@ cdef class PTZ:
         The assumption is that this function is called continuously,
         for example while pressing a button in a GUI or HID.
 
-        >>> for _ in range(0, 100):
+        >>> for _ in range(0, 100): # doctest: +SKIP
         ...     time.sleep(0.05)
         ...     receiver.ptz.pan(.5)
 
@@ -920,7 +920,7 @@ cdef class PTZ:
         The assumption is that this function is called continuously,
         for example while pressing a button in a GUI or HID.
 
-        >>> for _ in range(0, 100):
+        >>> for _ in range(0, 100): # doctest: +SKIP
         ...     time.sleep(0.05)
         ...     receiver.ptz.tilt(.5)
 
@@ -1019,7 +1019,7 @@ cdef class PTZ:
         The assumption is that this function is called continuously,
         for example while pressing a button in a GUI or HID.
 
-        >>> for _ in range(0, 100):
+        >>> for _ in range(0, 100): # doctest: +SKIP
         ...     time.sleep(0.05)
         ...     receiver.ptz.focus(.5)
 

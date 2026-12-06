@@ -63,8 +63,9 @@ cdef class SendListener(BaseListener):
     The :class:`.DiscoveredSender` instances can also be accessed via the :meth:`get`
     method or by subscript access using the sender's :attr:`UUID <.DiscoveredSender.uuid>`:
 
-    >>> send_listener[b'd5bd1191-1b32-4bee-a5d0-9f5b95d4cd30']
-    ... ...
+    .. code-block:: python
+
+        send_listener[b'd5bd1191-1b32-4bee-a5d0-9f5b95d4cd30']
 
     or via iteration:
 

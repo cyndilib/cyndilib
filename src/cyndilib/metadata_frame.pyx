@@ -58,9 +58,9 @@ cdef class MetadataFrame:
     This class provides an interface to the parsed xml data with the attributes
     available in the :attr:`attrs` attribute or through dict-like methods::
 
-        >>> metadata_frame['on_program']
+        >>> metadata_frame['on_program']        # doctest: +SKIP
         'true'
-        >>> metadata_frame.get('on_preview')
+        >>> metadata_frame.get('on_preview')    # doctest: +SKIP
         'false'
 
     Attributes:
@@ -189,8 +189,8 @@ cdef class MetadataSendFrame(MetadataFrame):
 
     The attributes in this class can be set using dict-like methods::
 
-        >>> metadata_frame['program_tally'] = "false"
-        >>> metadata_frame.update({'preview_tally':'true'})
+        >>> metadata_frame['program_tally'] = "false"       # doctest: +SKIP
+        >>> metadata_frame.update({'preview_tally':'true'}) # doctest: +SKIP
     """
     def __init__(self, str tag, object initdict=None, *args, **kwargs):
         super().__init__(*args, **kwargs)
