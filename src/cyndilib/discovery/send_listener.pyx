@@ -42,7 +42,7 @@ cdef class SendListener(BaseListener):
     :keyword:`with` statement:
 
     >>> with SendListener() as send_listener:
-    ...     ...
+    ...     pass
 
     After opening the listener, the :meth:`get_peers` method can be used to
     retrieve the list of currently discovered senders.  This should be done periodically

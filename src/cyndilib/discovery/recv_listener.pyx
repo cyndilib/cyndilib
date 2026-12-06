@@ -42,7 +42,7 @@ cdef class RecvListener(BaseListener):
     :keyword:`with` statement:
 
     >>> with RecvListener() as recv_listener:
-    ...     ...
+    ...     pass
 
     After opening the listener, the :meth:`get_receivers` method can be used to
     retrieve the list of currently discovered receivers.  This should be done periodically
