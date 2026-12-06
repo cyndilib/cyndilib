@@ -138,15 +138,9 @@ Documentation
 =============
 
 This project uses `Sphinx`_ for its documentation.
-The dependencies can be installed with::
+The dependencies will be installed if using :ref:`uv <build-dependencies-uv>`,
+but this requires Python 3.13+.
 
-    pip install -r doc/requirements.txt
-
-
-.. note::
-
-    If using :ref:`uv <build-dependencies-uv>`, this step can be skipped as all
-    dependencies will already be installed.
 
 Since the `autodoc`_ extension is used, the modules must be
 :ref:`compiled <build-extensions>` before building the docs::

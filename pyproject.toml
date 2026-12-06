@@ -90,11 +90,10 @@ test = [
     "pytest-asyncio>=1.5.0",
 ]
 doc = [
-    "Sphinx>=5.0,<6.0; python_version<'3.13'",
     "Sphinx>=9.0; python_version>='3.13'",
     "standard-imghdr;python_version>='3.13'",
-    "furo",
-    "sphinx-codeautolink",
+    "furo; python_version>='3.13'",
+    "sphinx-codeautolink; python_version>='3.13'",
 ]
 examples = [
     "click",
