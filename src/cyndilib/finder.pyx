@@ -264,7 +264,7 @@ cdef class Finder:
 
         >>> with Finder() as finder:
         ...     for source in finder:
-        ...         ...
+        ...         pass
 
 
         """
