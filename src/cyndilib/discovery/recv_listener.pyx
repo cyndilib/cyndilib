@@ -41,8 +41,10 @@ cdef class RecvListener(BaseListener):
     This class also implements the context manager protocol, allowing use with the
     :keyword:`with` statement:
 
-    >>> with RecvListener() as recv_listener:
-    ...     ...
+    .. code-block:: python
+
+        with RecvListener() as recv_listener:
+            pass
 
     After opening the listener, the :meth:`get_receivers` method can be used to
     retrieve the list of currently discovered receivers.  This should be done periodically
@@ -63,13 +65,16 @@ cdef class RecvListener(BaseListener):
     The :class:`.DiscoveredReceiver` instances can also be accessed via the :meth:`get`
     method or by subscript access using the receiver's :attr:`UUID <.DiscoveredReceiver.uuid>`:
 
-    >>> recv_listener[b'd5bd1191-1b32-4bee-a5d0-9f5b95d4cd30']
-    ... ...
+    .. code-block:: python
+
+        recv_listener[b'd5bd1191-1b32-4bee-a5d0-9f5b95d4cd30']
 
     or via iteration:
 
-    >>> for receiver in recv_listener:
-    ...     ...
+    .. code-block:: python
+
+        for receiver in recv_listener:
+            ...
 
 
     Attributes:

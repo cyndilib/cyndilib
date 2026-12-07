@@ -88,6 +88,7 @@ test = [
     "pytest-codspeed>=4.0.0",
     "ruff>=0.17.2",
     "pytest-asyncio>=1.5.0",
+    "pytest-cython>=0.4.0",
 ]
 doc = [
     "Sphinx>=9.0; python_version>='3.13'",
@@ -111,8 +112,8 @@ dev = [
 
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-n auto --dist loadgroup --max-worker-restart 0 --no-success-flaky-report --doctest-modules --doctest-glob='*.rst'"
+testpaths = ["src", "tests"]
+addopts = "-n auto --dist loadgroup --max-worker-restart 0 --no-success-flaky-report --doctest-modules --doctest-cython --doctest-glob='*.rst'"
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "fixture-scope"
 
