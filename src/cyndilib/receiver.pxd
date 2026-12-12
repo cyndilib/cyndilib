@@ -65,6 +65,7 @@ cdef class Receiver:
     cdef readonly RLock connection_lock
     cdef readonly Condition connection_notify
     cdef readonly Source source
+    cdef Callback source_change_callback
     cdef readonly NDIlib_tally_t source_tally
     cdef NDIlib_source_t* source_ptr
     cdef NDIlib_recv_performance_t perf_total_s
@@ -91,11 +92,16 @@ cdef class Receiver:
     cdef int _get_num_connections(self) except? -1 nogil
     cdef bint _wait_for_connect(self, float timeout) except -1 nogil
     cdef int _update_performance(self) except -1 nogil
+    cdef bint _set_video_delay(self, int delay_ms) except -1 nogil
+    cdef int _get_video_delay(self) except? 0x7fffffff nogil
+    cdef bint _set_audio_delay(self, int delay_ms) except -1 nogil
+    cdef int _get_audio_delay(self) except? 0x7fffffff nogil
     cpdef set_source_tally_program(self, bint value)
     cpdef set_source_tally_preview(self, bint value)
     cdef int _set_source_tally(self, bint program, bint preview) except -1 nogil
     cdef int _send_source_tally(self) except -1 nogil
     cdef int _handle_metadata_frame(self) except -1
+    cdef bint _check_for_source_change(self) except -1
     cpdef ReceiveFrameType receive(
         self, ReceiveFrameType recv_type, uint32_t timeout_ms
     )

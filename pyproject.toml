@@ -10,7 +10,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cyndilib"
-version = "0.1.3"
+version = "0.1.4"
 authors = [
     { name = "Matthew Reid", email = "matt@nomadic-recording.com" }
 ]
@@ -86,13 +86,15 @@ test = [
     "setuptools",
     "cython>=3.3.0",
     "pytest-codspeed>=4.0.0",
+    "ruff>=0.17.2",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cython>=0.4.0",
 ]
 doc = [
-    "Sphinx>=5.0,<6.0; python_version<'3.13'",
     "Sphinx>=9.0; python_version>='3.13'",
     "standard-imghdr;python_version>='3.13'",
-    "furo",
-    "sphinx-codeautolink",
+    "furo; python_version>='3.13'",
+    "sphinx-codeautolink; python_version>='3.13'",
 ]
 examples = [
     "click",
@@ -110,8 +112,25 @@ dev = [
 
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-n auto --no-success-flaky-report --doctest-modules --doctest-glob='*.rst'"
+testpaths = ["src", "tests"]
+addopts = "-n auto --dist loadgroup --max-worker-restart 0 --no-success-flaky-report --doctest-modules --doctest-cython --doctest-glob='*.rst'"
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "fixture-scope"
+
+
+[tool.ruff]
+include = [
+    "pyproject.toml",
+    "src/**/*.py",
+    "src/**/*.pyi",
+    "tests/**/*.py",
+    "tests/**/*.pyi",
+    "examples/**/*.py",
+    "build_tests.py",
+    "cyclean.py",
+    "sdkcopy.py",
+    "test_cibuildwheel.py",
+]
 
 
 [tool.cibuildwheel]
@@ -129,9 +148,10 @@ environment = {CI= "true", CYNDILIB_BUILD_PARALLEL= "auto"}
 
 [tool.cibuildwheel.linux]
 before-all = [
-    "yum install -y avahi-libs",
+    "yum install -y --setopt=minrate=1M --setopt=timeout=30 avahi-libs",
     "uv export --frozen --no-emit-project --no-build --only-group test -o pylock.toml",
 ]
+repair-wheel-command = "auditwheel repair --exclude libndi_advanced.so.6 -w {dest_dir} {wheel}"
 
 [tool.cibuildwheel.windows]
 repair-wheel-command = ""
@@ -146,3 +166,4 @@ before-all = [
 [[tool.cibuildwheel.overrides]]
 select = "*-macosx*"
 dependency-versions = "./constraints-macosx.txt"
+repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} --ignore-missing-dependencies -w {dest_dir} -v {wheel}"

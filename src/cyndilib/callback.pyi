@@ -1,6 +1,8 @@
-from typing import Callable, Any
+from collections.abc import Callable
+from typing import Any, ParamSpec, TypeAlias
 
-_CallbackType = Callable[[], Any]
+_P = ParamSpec("_P")
+_CallbackType: TypeAlias = Callable[_P, Any]
 
 class Callback:
     # __pyx_vtable__: ClassVar[PyCapsule] = ...

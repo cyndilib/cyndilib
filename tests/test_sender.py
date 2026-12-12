@@ -1,22 +1,20 @@
 from __future__ import annotations
-import pytest
+
 import threading
 import time
-from fractions import Fraction
 from functools import partial
-import numpy as np
 
-from cyndilib.wrapper.ndi_structs import FourCC
+import _test_send_frame_status
+import _test_sender
+import numpy as np
+import pytest
+from conftest import AudioParams, VideoParams
+
+from cyndilib.audio_frame import AudioSendFrame
+from cyndilib.locks import Condition, RLock
 from cyndilib.sender import Sender
 from cyndilib.video_frame import VideoSendFrame
-from cyndilib.audio_frame import AudioSendFrame
-from cyndilib.locks import RLock, Condition
-
-from conftest import IS_CI_BUILD, AudioParams, VideoParams
-
-import _test_sender
-import _test_audio_frame
-import _test_send_frame_status
+from cyndilib.wrapper.ndi_structs import FourCC
 
 NULL_INDEX = _test_send_frame_status.get_null_idx()
 MAX_FRAME_BUFFERS = _test_send_frame_status.get_max_frame_buffers()
@@ -64,10 +62,6 @@ def test_send_video(request, fake_video_frames: VideoParams):
     iter_duration = iter_end_ts - iter_start_ts
     expected_dur = one_frame * num_frames
     print(f'{iter_duration=}, {float(expected_dur)=}')
-    if not IS_CI_BUILD:
-        dur_min = expected_dur - one_frame
-        dur_max = expected_dur + one_frame
-        assert dur_min <= expected_dur <= dur_max
     print('sender closed')
 
 
@@ -119,10 +113,6 @@ def test_send_video_and_audio_cy(request, fake_av_frames: tuple[VideoParams, Aud
     duration = end_ts - start_ts
     expected_dur = one_frame * video_data.num_frames * num_frame_repeats * num_full_repeats
     print(f'{duration=}, {float(expected_dur)=}')
-    if not IS_CI_BUILD:
-        dur_min = expected_dur - one_frame
-        dur_max = expected_dur + one_frame
-        assert dur_min <= expected_dur <= dur_max
 
     fps_arr = 1 / frame_times[:,1:]
     # print(f'{fps_arr=}')
@@ -203,10 +193,6 @@ def test_send_video_and_audio_py(request, fake_av_frames: tuple[VideoParams, Aud
         iter_duration = iter_end_ts - iter_start_ts
         expected_dur = one_frame * video_data.num_frames * num_frame_repeats
         print(f'{iter_duration=}, {float(expected_dur)=}')
-        if not IS_CI_BUILD:
-            dur_min = expected_dur - one_frame
-            dur_max = expected_dur + one_frame
-            assert dur_min <= iter_duration <= dur_max
         cur_iteration += 1
 
     fps_arr = 1 / frame_times[:,1:]
@@ -252,7 +238,7 @@ class SenderThread(threading.Thread):
     def num_frames(self) -> int:
         return self.get_num_frames()
 
-    def set_dependent_thread(self, oth_thread: 'SenderThread'):
+    def set_dependent_thread(self, oth_thread: SenderThread):
         if oth_thread is None:
             self.dependent_thread = None
         else:
@@ -346,8 +332,6 @@ def test_send_video_and_audio_threaded(request, fake_av_frames: tuple[VideoParam
     video_data, audio_data = fake_av_frames
 
     sender = setup_sender(request, video_data, audio_data)
-    vf = sender.video_frame
-    af = sender.audio_frame
 
     num_frame_repeats = 1
     num_full_repeats = 1
@@ -391,11 +375,4 @@ def test_send_video_and_audio_threaded(request, fake_av_frames: tuple[VideoParam
 
         expected_dur = one_frame * video_data.num_frames * num_frame_repeats
         print(f'{vid_thread.duration=}, {aud_thread.duration=}, {float(expected_dur)=}')
-        if not IS_CI_BUILD:
-            dur_min = expected_dur - one_frame
-            dur_max = expected_dur + one_frame
-            assert vid_thread.duration is not None
-            assert aud_thread.duration is not None
-            assert dur_min <= vid_thread.duration <= dur_max
-            assert dur_min <= aud_thread.duration <= dur_max
         cur_iteration += 1

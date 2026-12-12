@@ -121,6 +121,7 @@ class FileHandler:
         for file_type in file_types:
             logger.info(f'{self.__class__.__name__} copying files: {file_type}')
             for src_path, dst_path in self.iter_pairs(file_type):
+                logger.info(f"Handling {src_path.relative_to(self.src_dir)} -> {dst_path.relative_to(HERE)}")
                 if dst_path.exists():
                     assert dst_path.is_file(), f'Destination path {dst_path} is not a file.'
                 self.copy_file(src_path, dst_path, file_type)
@@ -200,13 +201,14 @@ class WindowsFileHandler(FileHandler):
     FILE_TYPES = ('lib', 'dll', 'doc')
 
     def copy_file(self, src_path: Path, dst_path: Path, file_type: FileType) -> None:
-        assert dst_path.exists(), f'Destination path {dst_path} does not exist.'
+        if not src_path.name.startswith('Processing.NDI.Lib.File'):
+            assert dst_path.exists(), f'Destination path {dst_path} does not exist.'
         return super().copy_file(src_path, dst_path, file_type)
 
 
 
 class LinuxFileHandler(FileHandler):
-    LIB_SOURCES = Path('lib') / '__arch__' / 'libndi.so.*'
+    LIB_SOURCES = Path('lib') / '__arch__' / 'libndi*.so*'
     LIB_DESTS = WRAPPER_ROOT / 'bin' / '__arch__'
     DOC_SOURCES = Path('licenses') / '*'# 'libndi_licenses.txt'
     DOC_DESTS = WRAPPER_ROOT / 'bin'
@@ -214,8 +216,13 @@ class LinuxFileHandler(FileHandler):
     HEADER_DESTS = WRAPPER_ROOT / 'include'
     FILE_TYPES = ('lib', 'doc', 'header')
 
-    lib_filename: str|None = None
-    old_lib_filename: str|None = None
+    lib_filenames: dict[Literal["libndi", "libndifile"], str]
+    old_lib_filenames: dict[Literal["libndi", "libndifile"], str]
+
+    def __init__(self, src_dir: Path, git_enable: bool = True, dry_run: bool = False) -> None:
+        super().__init__(src_dir, git_enable, dry_run)
+        self.lib_filenames = {}
+        self.old_lib_filenames = {}
 
     def _iter_arch_patterns(self, path: Path) -> Iterator[tuple[Path, Path]]:
         """Iterate over architecture-specific patterns in the given path."""
@@ -281,10 +288,24 @@ class LinuxFileHandler(FileHandler):
             for src_path in src_paths:
                 yield src_path, dst_path / src_path.name
 
+    def _get_lib_filename_key(self, filename: Path) -> Literal["libndi", "libndifile"]:
+        assert self._is_lib_filename(filename)
+        if filename.name.startswith('libndi.so.'):
+            return 'libndi'
+        return 'libndifile'
+
+    def _is_lib_filename(self, filename: Path) -> bool:
+        if filename.is_symlink():
+            return False
+        return filename.name.startswith('libndi.so.') or filename.name.startswith('libndifile.so.')
+
     def copy_file(self, src_path: Path, dst_path: Path, file_type: FileType) -> None:
-        def find_dst_binary():
+        def find_dst_binary(lib_key: Literal["libndi", "libndifile"]) -> Path | None:
             dst_dir = dst_path.parent
-            paths = [p for p in dst_dir.glob('libndi.so*') if not p.is_symlink()]
+            pattern = 'libndi.so*' if lib_key == 'libndi' else 'libndifile.so*'
+            paths = [p for p in dst_dir.glob(pattern) if not p.is_symlink()]
+            if not len(paths):
+                return None
             assert len(paths) == 1, f'Multiple binaries found in {dst_path}: {paths} ({src_path=})'
             return paths[0]
 
@@ -292,39 +313,56 @@ class LinuxFileHandler(FileHandler):
             return super().copy_file(src_path, dst_path, file_type)
 
         if src_path.is_symlink():
-            assert dst_path.is_symlink(), f'Source path {src_path} is a symlink, but destination path {dst_path} is not.'
-            src_target, dst_target = src_path.resolve(), dst_path.resolve()
-            if src_path.resolve() == dst_path.resolve():
+            if dst_path.exists() or dst_path.is_symlink():
+                assert dst_path.is_symlink(), f'Source path {src_path} is a symlink, but destination path {dst_path} is not.'
+            src_target = src_path.readlink()
+            if dst_path.is_symlink() and dst_path.readlink() == src_target:
                 logger.info(f'Skipping symlink {src_path} -> {dst_path} (same target)')
                 return
             src_path_rel = src_path.relative_to(self.src_dir)
             dst_path_rel = dst_path.relative_to(WRAPPER_ROOT)
-            src_target = src_target.relative_to(self.src_dir)
-            dst_target = dst_target.relative_to(WRAPPER_ROOT)
-            logger.info(f'Symlink {src_path_rel} ({src_target}) -> {dst_path_rel} ({dst_target})')
+            logger.info(f'Symlink {src_path_rel} ({src_target}) -> {dst_path_rel}')
+            if not self.dry_run:
+                if dst_path.is_symlink():
+                    dst_path.unlink()
+                dst_path.symlink_to(src_target)
+                if self.git_enable:
+                    run_git('add', dst_path)
+            return
         else:
             # Handle possible renaming of the lib's binary file.
             # Symlinks will likely be broken, but that's handled in `after_copy_files`.
-            lib_filename = src_path.name
-            if self.lib_filename is None:
-                self.lib_filename = lib_filename
+            lib_key = self._get_lib_filename_key(src_path)
+            assert self._is_lib_filename(src_path), f'Unexpected lib {src_path.name}'
+            if lib_key not in self.lib_filenames:
+                self.lib_filenames[lib_key] = src_path.name
             else:
-                assert self.lib_filename == lib_filename, f'Library filename {lib_filename} does not match previous {self.lib_filename}.'
-            cur_binary = find_dst_binary()
-            if cur_binary.name != src_path.name:
-                old_lib_filename = cur_binary.name
-                if self.old_lib_filename is None:
-                    self.old_lib_filename = old_lib_filename
+                assert self.lib_filenames[lib_key] == src_path.name, f'Library filename {src_path.name} does not match previous {self.lib_filenames[lib_key]}.'
+            cur_binary = find_dst_binary(lib_key)
+
+            if cur_binary and cur_binary.name != src_path.name:
+                old_lib_key = self._get_lib_filename_key(cur_binary)
+                if old_lib_key not in self.old_lib_filenames:
+                    self.old_lib_filenames[old_lib_key] = cur_binary.name
                 else:
-                    assert self.old_lib_filename == old_lib_filename, f'Old library filename {old_lib_filename} does not match previous {self.old_lib_filename}.'
+                    assert self.old_lib_filenames[old_lib_key] == cur_binary.name, f'Old library filename {cur_binary.name} does not match previous {self.old_lib_filenames[old_lib_key]}.'
                 if not cur_binary.exists():
                     logger.warning(f'Old binary {cur_binary.relative_to(WRAPPER_ROOT)} does not exist, skipping removal.')
                     return
                 logger.info(f'Removing old binary {cur_binary.relative_to(WRAPPER_ROOT)} before copying {src_path.name}')
                 if not self.dry_run:
                     if self.git_enable:
-                        run_git('rm', cur_binary)
-                        assert not cur_binary.exists(), f'Failed to remove old binary {cur_binary}'
+                        # # is_tracked = run_git('ls-files', '--error-unmatch', cur_binary, check=False)
+                        try:
+                            subprocess.run(['git', 'ls-files', '--error-unmatch', cur_binary], check=True)
+                            is_tracked = True
+                        except subprocess.CalledProcessError:
+                            is_tracked = False
+                        if is_tracked:
+                            logger.info(f'{cur_binary} is tracked.')
+                            logger.info('Removing tracked binary.')
+                            run_git('rm', cur_binary)
+                            assert not cur_binary.exists(), f'Failed to remove old binary {cur_binary}'
                         shutil.copy2(src_path, dst_path)
                         run_git('add', dst_path)
                         if cur_binary.exists():
@@ -332,8 +370,6 @@ class LinuxFileHandler(FileHandler):
                         return
                     else:
                         cur_binary.unlink()
-            else:
-                assert dst_path.exists(), f'Destination path {dst_path} does not exist.'
         return super().copy_file(src_path, dst_path, file_type)
 
     def check_text_file(self, src_path: Path, dst_path: Path) -> bool:
@@ -345,49 +381,48 @@ class LinuxFileHandler(FileHandler):
         logger.info(f'Running after_copy_files for {file_type} in {self.__class__.__name__}')
         if file_type != 'lib':
             return
-        if self.lib_filename is None:
+        if not self.lib_filenames:
             logger.warning('No library files copied, skipping after_copy_files.')
             return
         src = self.get_path_definition(file_type, 'src')
         src = self.src_file(src)
         assert '__arch__' in src.parts
-        for arch_dir, p in self._iter_arch_patterns(src):
+        arch_dirs = {arch_dir for arch_dir, _ in self._iter_arch_patterns(src)}
+        for arch_dir in arch_dirs:
             arch_name = arch_dir.name
             dst = self.get_path_definition(file_type, 'dst').parent
             dst = dst / arch_name
             assert dst.is_dir(), f'Destination path {dst} is not a directory.'
-            if self.old_lib_filename is not None:
-                # This happens because git will likely rename after a
-                # git rm and git add, so we need to check for the old binary
-                logger.info(f'Checking for old binaries in {dst.relative_to(WRAPPER_ROOT)}')
-                old_lib_path = dst / self.old_lib_filename
-                if old_lib_path.exists():
-                    logger.info(f'Removing old binary {old_lib_path.relative_to(WRAPPER_ROOT)}')
-                    if not self.dry_run:
-                        old_lib_path.unlink()
-            assert self.lib_filename is not None, 'Library filename is not set.'
-            logger.info(f'Checking symlinks in {dst.relative_to(WRAPPER_ROOT)} for {self.lib_filename}')
-            symlinks = [p for p in dst.glob('libndi.so*') if p.is_symlink()]
-            lib_file = dst / self.lib_filename
-            if self.dry_run:
-                continue
-            assert lib_file.exists(), f'Library file {lib_file} does not exist.'
-            for symlink in symlinks:
-                symlink_target = symlink.resolve()
-                if symlink_target == lib_file.resolve():
-                    continue
-                logger.info(f'Relinking symlink {symlink.relative_to(WRAPPER_ROOT)} to {lib_file.relative_to(WRAPPER_ROOT)}')
+            if self.old_lib_filenames:
+                for old_lib in self.old_lib_filenames.values():
+                    # This happens because git will likely rename after a
+                    # git rm and git add, so we need to check for the old binary
+                    old_lib_path = dst / old_lib
+                    if old_lib_path.exists():
+                        logger.info(f'Removing old binary {old_lib_path.relative_to(WRAPPER_ROOT)}')
+                        if not self.dry_run:
+                            old_lib_path.unlink()
+            for lib_key, lib in self.lib_filenames.items():
+                logger.info(f'Checking symlinks in {dst.relative_to(WRAPPER_ROOT)} for {lib}')
+                symlinks = [p for p in dst.glob(f'{lib_key}.so*') if p.is_symlink()]
+                lib_file = dst / lib
                 if self.dry_run:
                     continue
-                symlink.unlink()
-                symlink.symlink_to(lib_file.relative_to(symlink.parent))
-                assert symlink.resolve() == lib_file.resolve()
-                if self.git_enable:
-                    run_git('add', symlink)
+                assert lib_file.exists(), f'Library file {lib_file} does not exist.'
+                for symlink in symlinks:
+                    symlink_target = symlink.resolve()
+                    if symlink_target == lib_file.resolve():
+                        continue
+                    logger.info(f'Relinking symlink {symlink.relative_to(WRAPPER_ROOT)} to {lib_file.relative_to(WRAPPER_ROOT)}')
+                    symlink.unlink()
+                    symlink.symlink_to(lib_file.relative_to(symlink.parent))
+                    assert symlink.resolve() == lib_file.resolve()
+                    if self.git_enable:
+                        run_git('add', symlink)
 
 
 class MacFileHandler(FileHandler):
-    LIB_SOURCES = Path('lib') / 'macOS' / 'libndi.dylib'
+    LIB_SOURCES = Path('lib') / 'macOS' / 'libndi*.dylib'
     LIB_DESTS = WRAPPER_ROOT / 'bin'
     DOC_SOURCES = Path('licenses') / 'libndi_licenses.txt'
     DOC_DESTS = WRAPPER_ROOT / 'bin'
@@ -396,7 +431,8 @@ class MacFileHandler(FileHandler):
     FILE_TYPES = ('lib', 'doc')
 
     def copy_file(self, src_path: Path, dst_path: Path, file_type: FileType) -> None:
-        assert dst_path.exists(), f'Destination path {dst_path} does not exist.'
+        if not src_path.name.startswith('libndifile'):
+            assert dst_path.exists(), f'Destination path {dst_path} does not exist.'
         return super().copy_file(src_path, dst_path, file_type)
 
 

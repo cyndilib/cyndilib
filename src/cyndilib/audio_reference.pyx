@@ -114,7 +114,10 @@ cdef class AudioReferenceConverter:
 
         This is calculated as:
 
-        >>> multiplier = self.calc_amplitude(0.0)
+        >>> ref = AudioReferenceConverter(AudioReference.dBu)
+        >>> multiplier = ref.calc_amplitude(0.0)
+        >>> round(multiplier, 2)
+        0.63
 
         """
         return self.ptr.multiplier
@@ -125,7 +128,10 @@ cdef class AudioReferenceConverter:
 
         This is calculated as:
 
-        >>> divisor = 1 / self.multiplier
+        >>> ref = AudioReferenceConverter(AudioReference.dBu)
+        >>> divisor = 1 / ref.multiplier
+        >>> round(divisor, 2)
+        1.58
 
         """
         return self.ptr.divisor

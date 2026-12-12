@@ -29,22 +29,31 @@ on:
 jobs:
   test_inplace:
     name: Test on ${{ matrix.os }}_${{ matrix.python-version }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.github_runner }}
     strategy:
       fail-fast: false
       matrix:
-        os: [blacksmith-2vcpu-ubuntu-2404, macos-latest, blacksmith-2vcpu-windows-2025]
+        os: [linux-x64, macos, windows-x64]
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        include:
+          - os: linux-x64
+            github_runner: ubuntu-24.04
+
+          - os: macos
+            github_runner: macos-latest
+
+          - os: windows-x64
+            github_runner: windows-2025
     env:
       UV_PYTHON: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install uv
-        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install Project
@@ -54,4 +63,28 @@ jobs:
       - name: Compile tests
         run: uv run python build_tests.py
       - name: Run tests
-        run: uv run pytest --skip-flaky
+        id: tests
+        run: uv run pytest --skip-flaky -m "not asyncio"
+      - name: Run asyncio tests
+        if: ${{ !cancelled() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
+        run: uv run pytest -n=0 -m "asyncio"
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: 3.15
+      - name: Install Project
+        run: uv sync --frozen --group test
+        env:
+          CYNDILIB_BUILD_PARALLEL: auto
+      - name: Lint
+        run: uv run ruff check

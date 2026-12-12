@@ -62,6 +62,9 @@ cdef class Source:
 
 cdef class Finder:
     cdef NDIlib_find_instance_t find_p
+    cdef bint _show_local_sources
+    cdef bytes _ndi_groups
+    cdef bytes _extra_ips
     # cdef readonly list source_names
     cdef cpp_str_list source_names
     cdef source_ptr_map_t source_ptr_map
@@ -80,6 +83,7 @@ cdef class Finder:
 
     cpdef get_source_names(self)
     cpdef Source get_source(self, str name)
+    cdef Source _get_source_c_str(self, const char* s)
     cdef NDIlib_source_t* _get_source_ptr(self, cpp_string name) except * nogil
     cdef int _trigger_callback(self) except -1 nogil
     cdef bint _update_sources(self) except -1

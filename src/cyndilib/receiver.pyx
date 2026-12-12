@@ -1,5 +1,6 @@
 from libc.string cimport strdup
 cimport cython
+from typing import Callable
 import threading
 import warnings
 
@@ -11,6 +12,7 @@ from .discovery import (
     ReceiveAdvertiserSettingsFull,
 )
 from .discovery.settings import RECEIVE_ADVERTISER_SETTINGS_DEFAULT
+from .finder cimport Finder, Source
 
 
 __all__ = ('Receiver', 'RecvThreadWorker', 'RecvThread')
@@ -112,6 +114,11 @@ cdef class Receiver:
     Attributes:
         source_name (str): The current |NDI| source name
         source (Source): The current :class:`~.finder.Source` object
+        source_change_callback (Callback): A callback that is invoked when the source changes.
+            A source change can occur if the :attr:`~.ReceiveAdvertiserSettings.allow_controlling`
+            attribute is set to ``True`` in the **discovery** init argument and the source is
+            changed by an external controller (through the control portion of the
+            :term:`Discovery Server` API).
         video_frame (VideoRecvFrame):
         audio_frame (AudioRecvFrame):
         metadata_frame (MetadataRecvFrame):
@@ -174,6 +181,7 @@ cdef class Receiver:
         self.has_video_frame = False
         self.has_audio_frame = False
         self.has_metadata_frame = True
+        self.source_change_callback = Callback()
 
         # Begin with the default advertiser settings and update with any provided discovery settings.
         py_advertiser_settings = RECEIVE_ADVERTISER_SETTINGS_DEFAULT.copy()
@@ -252,6 +260,17 @@ cdef class Receiver:
             'allow_monitoring': self.advertiser_settings.allow_monitoring,
             'url_address': url_address
         }
+
+    def set_source_change_callback(self, cb: Callable[[], None] | None):
+        """Set (or clear) the :attr:`source_change_callback` for the receiver.
+
+        When a source change occurs, this callback will be invoked with no arguments.
+
+        .. versionadded:: 0.1.4
+        """
+        self.source_change_callback.remove_callback()
+        if cb is not None:
+            self.source_change_callback.set_callback(cb)
 
     cpdef set_video_frame(self, VideoRecvFrame vf):
         """Set the :attr:`video_frame`
@@ -428,6 +447,129 @@ cdef class Receiver:
             mstats.dropped_percent = 0
         return 0
 
+    def set_av_delay(
+        self,
+        *,
+        audio: int | None = None,
+        video: int | None = None
+    ) -> tuple[bool, bool]:
+        """Set a fixed delay for audio and video frames when
+        arriving from the network
+
+        This can be useful to help smooth out network jitter.
+        The delay for each frame type (audio and video) is specified
+        in milliseconds with a value of ``0`` indicating no delay.
+        If a value for either *audio* or *video* is not given (or ``None``),
+        no change will be made for that frame type.
+
+        Note that the delay values are clamped to the range of 0 to 2000 milliseconds
+        by the SDK.  After calling this method, a call to :meth:`get_av_delay`
+        will reflect the actual values.
+
+        .. seealso::
+
+            The `Receiver Video and Audio Delay`_ section of the |NDI| SDK documentation
+
+            .. _Receiver Video and Audio Delay: https://docs.ndi.video/all/developing-with-ndi/sdk/ndi-recv#receiver-video-and-audio-delay
+
+
+        Keyword Arguments:
+            audio (int|None): Audio delay in milliseconds
+                (None indicates no change)
+            video (int|None): Video delay in milliseconds
+                (None indicates no change)
+
+        Returns
+        -------
+        audio_ok : bool
+            True if audio delay was changed
+
+        video_ok : bool
+            True if video delay was changed
+
+
+        Notes
+        -----
+
+        To avoid ambiguity, this method requires the use of keyword arguments:
+
+        >>> receiver = Receiver()
+
+        >>> receiver.set_av_delay(audio=10)           # <- Ok
+        (True, False)
+        >>> receiver.set_av_delay(video=50)           # <- Ok
+        (False, True)
+        >>> receiver.set_av_delay(audio=20, video=60) # <- Ok
+        (True, True)
+        >>> receiver.set_av_delay(0)                  # <- Not Ok, must use keyword
+        Traceback (most recent call last):
+            ...
+        TypeError: set_av_delay() takes exactly 0 positional arguments (1 given)
+
+
+        When the setting a delay to a value that doesn't change it, the return
+        flag for that frame type will be ``False``:
+
+        >>> receiver.set_av_delay(audio=10, video=10)
+        (True, True)
+        >>> receiver.set_av_delay(audio=20, video=10)
+        (True, False)
+        >>> receiver.set_av_delay(audio=20, video=20)
+        (False, True)
+        >>> receiver.set_av_delay(audio=20, video=20)
+        (False, False)
+        >>> receiver.set_av_delay(audio=None, video=None)
+        (False, False)
+
+
+        .. versionadded:: 0.1.5
+
+            This is a new feature in |NDI| 6.4
+        """
+        cdef bint audio_ok = False, video_ok = False
+        if audio is not None:
+            audio_ok = self._set_audio_delay(audio)
+        if video is not None:
+            video_ok = self._set_video_delay(video)
+        return audio_ok, video_ok
+
+    def get_av_delay(self) -> tuple[int, int]:
+        """Get the current fixed delay for audio and video frames when
+        arriving from the network
+
+
+        .. seealso:: :meth:`set_av_delay`
+
+        Returns
+        -------
+        audio_delay : int
+            Audio delay in milliseconds
+
+        video_delay : int
+            Video delay in milliseconds
+
+
+        .. versionadded:: 0.1.5
+
+            This is a new feature in |NDI| 6.4
+        """
+        cdef int video, audio
+        video = self._get_video_delay()
+        audio = self._get_audio_delay()
+        return audio, video
+
+    cdef bint _set_video_delay(self, int delay_ms) except -1 nogil:
+        return NDIlib_recv_set_video_delay(self.ptr, delay_ms)
+
+    cdef int _get_video_delay(self) except? 0x7fffffff nogil:
+        return NDIlib_recv_get_video_delay(self.ptr)
+
+    cdef bint _set_audio_delay(self, int delay_ms) except -1 nogil:
+        return NDIlib_recv_set_audio_delay(self.ptr, delay_ms)
+
+    cdef int _get_audio_delay(self) except? 0x7fffffff nogil:
+        return NDIlib_recv_get_audio_delay(self.ptr)
+
     @property
     def program_tally(self):
         """Indicates the program tally state as set by :meth:`set_source_tally_program`
@@ -479,6 +621,69 @@ cdef class Receiver:
             self.source._set_tally(pgm, pvw)
         return 0
 
+    cdef bint _check_for_source_change(self) except -1:
+        """Check for changes in the currently connected source
+
+        This checks whether the source has been changed by an external controller
+        using `NDIlib_recv_get_source_name` (with a timeout of 0).
+
+        The call to `NDIlib_recv_get_source_name` will return quickly
+        if there has been no change since the last call, so there should be
+        minimal overhead under most circumstances.
+
+        Returns True if the source has changed, False otherwise.
+        """
+        if self.source is None:
+            return False
+        cdef const char* p_ndi_name = NULL
+        cdef const char** p_ndi_name_ptr = &p_ndi_name
+        cdef bint changed = NDIlib_recv_get_source_name(self.ptr, p_ndi_name_ptr)
+        if not changed and p_ndi_name is NULL:
+            return False
+
+        cdef bint name_changed = False
+        cdef bint source_changed = False
+        cdef Finder finder
+        cdef Source new_source
+        cdef bytes cur_name_bytes, new_name_bytes
+
+        if p_ndi_name is not NULL:
+            try:
+                if self.source.valid:
+                    # Use bytes for comparison.  Char pointers would require strcmp.
+                    new_name_bytes = p_ndi_name
+                    cur_name_bytes = self.source.cpp_name
+                    name_changed = cur_name_bytes != new_name_bytes
+                else:
+                    # self.source is not valid (not tracked by the SDK),
+                    # so treat this as a source change.
+                    name_changed = True
+
+                if name_changed:
+                    # The Finder adds a reference to itself in each `Source`
+                    # object it creates.
+                    # Use that reference to find the new source object
+                    # corresponding to the updated NDI name.
+                    finder = self.source.parent
+                    if finder is not None:
+                        new_source = finder._get_source_c_str(p_ndi_name)
+                        # If the source came from the finder, it will be valid
+                        # and tracked by the SDK, but it's worth checking just in case.
+                        if new_source is not None and new_source.valid:
+                            # Reset tally states before updating the source
+                            self._set_source_tally(False, False)
+                            self.source = new_source
+                            self.source_name = new_source.name
+                            self.source_ptr = new_source.ptr
+                            source_changed = True
+            finally:
+                # If `src_ptr.p_ndi_name` is not NULL, the SDK requires that we free
+                # the string after use.
+                NDIlib_recv_free_string(self.ptr, p_ndi_name)
+        if source_changed:
+            self.source_change_callback.trigger_callback()
+        return source_changed
+
     cpdef ReceiveFrameType receive(self, ReceiveFrameType recv_type, uint32_t timeout_ms):
         """Receive frame data of the given type
 
@@ -512,6 +717,9 @@ cdef class Receiver:
         cdef NDIlib_metadata_frame_t* metadata_ptr
         cdef bint buffers_full = False
         cdef int recv_type_flags = <int>recv_type
+
+        # Check for source change at the beginning of the receive process
+        self._check_for_source_change()
 
         if recv_type & ReceiveFrameType.recv_video and has_video_frame:
             if video_frame.can_receive():
@@ -650,7 +858,7 @@ cdef class PTZ:
         The assumption is that this function is called continuously,
         for example while pressing a button in a GUI or HID.
 
-        >>> for _ in range(0, 100):
+        >>> for _ in range(0, 100): # doctest: +SKIP
         ...     time.sleep(0.05)
         ...     receiver.ptz.zoom(.5)
 
@@ -669,7 +877,7 @@ cdef class PTZ:
         The assumption is that this function is called continuously,
         for example while pressing a button in a GUI or HID.
 
-        >>> for _ in range(0, 100):
+        >>> for _ in range(0, 100): # doctest: +SKIP
         ...     time.sleep(0.05)
         ...     receiver.ptz.pan_and_tilt(.5)
 
@@ -690,7 +898,7 @@ cdef class PTZ:
         The assumption is that this function is called continuously,
         for example while pressing a button in a GUI or HID.
 
-        >>> for _ in range(0, 100):
+        >>> for _ in range(0, 100): # doctest: +SKIP
         ...     time.sleep(0.05)
         ...     receiver.ptz.pan(.5)
 
@@ -712,7 +920,7 @@ cdef class PTZ:
         The assumption is that this function is called continuously,
         for example while pressing a button in a GUI or HID.
 
-        >>> for _ in range(0, 100):
+        >>> for _ in range(0, 100): # doctest: +SKIP
         ...     time.sleep(0.05)
         ...     receiver.ptz.tilt(.5)
 
@@ -811,7 +1019,7 @@ cdef class PTZ:
         The assumption is that this function is called continuously,
         for example while pressing a button in a GUI or HID.
 
-        >>> for _ in range(0, 100):
+        >>> for _ in range(0, 100): # doctest: +SKIP
         ...     time.sleep(0.05)
         ...     receiver.ptz.focus(.5)
 
