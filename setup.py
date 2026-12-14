@@ -112,10 +112,10 @@ def get_ndi_libdir():
     return package_data, lib_dirs, runtime_lib_dirs
 
 
-def get_ndi_libname():
+def get_ndi_libname() -> list[str]:
     if WIN32:
-        return 'Processing.NDI.Lib.x64'
-    return 'ndi'
+        return ['Processing.NDI.Lib.x64', 'Processing.NDI.Lib.File.x64']
+    return ['ndi', 'ndifile']
 
 if IS_BUILD:
     PACKAGE_DATA, LIB_DIRS, RUNTIME_LIB_DIRS = get_ndi_libdir()
@@ -161,7 +161,7 @@ ext_modules = [
         '*', ['src/**/*.pyx'],
         include_dirs=INCLUDE_PATH,
         extra_compile_args=extra_compile_args,
-        libraries=[get_ndi_libname()],
+        libraries=[*get_ndi_libname()],
         library_dirs=LIB_DIRS,
         runtime_library_dirs=RUNTIME_LIB_DIRS,
         define_macros=ext_macros,
